@@ -160,10 +160,13 @@ jobs:
           PYTHONPATH: scripts/gamesub/python;scripts/gamesub
           OPENBLAS_NUM_THREADS: '1'
           OMP_NUM_THREADS: '1'
-        run: python -m unittest discover -s scripts/gamesub/tests -p "test_prepare_resources.py" -v
+        run: |
+          python -m unittest discover -s scripts/gamesub/tests -p "test_prepare_resources.py" -v
           python -m unittest discover -s scripts/gamesub/tests -p "test_police_sequence.py" -v
           python -m unittest discover -s scripts/gamesub/tests -p "test_unified_police.py" -v
           python -m unittest discover -s scripts/gamesub/tests -p "test_compat_group.py" -v
+          python -m unittest discover -s scripts/gamesub/tests -p "test_npc_timing.py" -v
+          python -m unittest discover -s scripts/gamesub/tests -p "test_music_continuity.py" -v
 
       - name: Build the NVIDIA installer with GameSub runtime
         env:
