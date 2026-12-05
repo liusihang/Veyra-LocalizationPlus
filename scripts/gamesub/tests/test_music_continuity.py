@@ -47,7 +47,25 @@ class MusicContinuityTest(unittest.TestCase):
         self.assertEqual(self.display.line.audio_id, 'song-a')
     def test_gap_between_cues_keeps_player_context(self):
         self.lock()
-        self.assertEqual(self.display.snapshot(2.9)['music']['current_index'], 10)
+        song=self.display.snapshot(2.9)['music']
+        self.assertEqual(song['current_index'],-1)
+        self.assertEqual([c['index'] for c in song['cues']],[10,11])
+    def test_lyrics_have_dim_context_during_intro_break_and_outro(self):
+        self.lock()
+        self.display.cues = [(10.75,10.85,'Before the host','主持人开口前',''),
+                             (11.,11.1,'','',''),
+                             (13.,13.8,'After the host','主持人说完后','')]
+        original=self.display.snapshot(2.8)['music']
+        self.assertEqual(original['current_index'],0)
+        for now, expected in ((2.6,[0]),(3.5,[0,2]),(6.3,[2])):
+            with self.subTest(now=now):
+                song=self.display.snapshot(now)['music']
+                self.assertEqual(song['audio_id'],'song-a')
+                self.assertEqual(song['current_index'],-1)
+                self.assertEqual([c['index'] for c in song['cues']],expected)
+        resumed=self.display.snapshot(5.2)['music']
+        self.assertEqual(resumed['current_index'],2)
+        self.assertEqual(resumed['valid_until_us'],original['valid_until_us'])
     def test_one_challenger_does_not_flash_and_confirmed_switch_wins(self):
         self.lock(); self.step(3,hit(3,50,'song-b'))
         self.assertEqual(self.display.snapshot(3.05)['music']['audio_id'],'song-a')
@@ -159,5 +177,48 @@ class MusicRadioCoexistenceTest(unittest.TestCase):
         self.assertEqual(resumed['captions'],[])
         self.assertEqual(resumed['music']['audio_id'],'song-a')
         self.assertEqual(resumed['music']['current_index'],12)
+
+    def test_dialogue_channel_cannot_publish_song_state(self):
+        from gamesub.multi import MultiEngine
+        radio=SimpleNamespace(resource=SimpleNamespace(id='radio',priority=10),cv=threading.Condition(),
+                              published=Display(),caption=lambda *_:None,
+                              music=lambda *_:{'audio_id':'programme'},error='',
+                              processed_windows=0,replaced_windows=0)
+        engine=MultiEngine([]);engine.channels=[radio]
+        self.assertIsNone(engine.snapshot(10.)['music'])
+
+class BroadcastSpeechContinuityTest(unittest.TestCase):
+    def setUp(self):
+        self.lib, self.display = Library(), Display()
+        self.lib.db = SimpleNamespace(execute=lambda *a: SimpleNamespace(fetchone=lambda: ('{"categories":["podcast"]}',)))
+        self.lib.cues = lambda _: [(19.,20.6,'First sentence','',''),(20.8,22.,'Next sentence','','')]
+        self.engine = Engine(self.lib, self.display, speech_channel=True)
+        self.pcm = np.full(20000, .1, np.float32)
+        for now in (9.5,10.):
+            self.step(now,Evidence(discovery=Match('song-a',now+10,now,.95,31,0,.1)))
+        self.assertEqual(self.display.snapshot(10.)['source_text'],'First sentence')
+
+    def step(self, now, evidence=None, silent=False):
+        self.lib.next = evidence or Evidence()
+        self.engine.step(np.zeros_like(self.pcm) if silent else self.pcm,now)
+
+    def test_next_cue_runs_on_the_verified_clock_during_one_missed_window(self):
+        revision = self.engine.tracker.revision
+        self.step(10.5)
+        self.assertEqual(self.display.snapshot(10.81)['source_text'],'Next sentence')
+        self.assertEqual(self.engine.tracker.revision,revision)
+        self.assertEqual(self.display.snapshot(11.4)['source_text'],'')
+
+    def test_silence_keeps_the_anchor_but_requires_fresh_audio_for_new_cues(self):
+        revision = self.engine.tracker.revision
+        self.step(10.5,silent=True)
+        self.assertEqual(self.display.snapshot(10.81)['source_text'],'')
+        self.assertEqual(self.engine.tracker.expected(11.),('song-a',21.))
+        self.step(11.,Evidence(continuation=Match('song-a',21.,11.,.95,31,0,.1)))
+        self.assertEqual(self.display.snapshot(11.)['source_text'],'Next sentence')
+        self.assertEqual(self.engine.tracker.revision,revision)
+        self.step(13.5,silent=True)
+        self.assertIsNone(self.engine.tracker.expected(13.5))
+        self.assertEqual(self.display.snapshot(13.5)['source_text'],'')
 
 if __name__=='__main__': unittest.main()

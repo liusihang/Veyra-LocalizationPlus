@@ -80,6 +80,10 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     def lines(name):
         return [item for item in descendants(caption) if item.objectName() == name and item.isVisible()]
 
+    def visible_lyric_rows(overlay):
+        return [item for item in descendants(overlay) if item.objectName().startswith('verticalLyric')
+                and item.objectName() != 'verticalLyricsFlow' and item.isVisible() and item.opacity() > 0]
+
     def shot(name):
         image = window.grabWindow()
         check(name+' transparent rendering', not image.isNull() and image.pixelColor(960, 540).alpha() == 0)
@@ -92,8 +96,9 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         check('actual QA font resolves to Microsoft YaHei UI', QFontInfo(QFont(value(caption, 'uiFont'))).family() == 'Microsoft YaHei UI')
     for line in lines('gameSubPrimaryLine')+lines('gameSubOriginalLine'):
         check('caption keeps regular weight', value(line, 'font').weight() == QFont.Normal)
-    check('NPC keeps an explicit neutral source label', value(caption, 'prefix') == '路人：'
-          and '#C4C4C8' in value(lines('gameSubPrimaryLine')[0], 'text'))
+    check('NPC uses pale yellow only for its source prefix', value(caption, 'prefix') == '路人：'
+          and value(lines('gameSubPrimaryLine')[0], 'text') == '<font color="#F7E6A5">路人：</font>'+npc['translation']
+          and value(lines('gameSubPrimaryLine')[0], 'color').name() == '#fafafa')
     check('NPC bilingual pair is retained', value(caption, 'primary') == npc['translation']
           and value(caption, 'secondary') == npc['original'] and len(lines('gameSubOriginalLine')) == 1)
     check('NPC never infers a speaker identity', '杰森' not in value(lines('gameSubPrimaryLine')[0], 'text'))
@@ -149,6 +154,51 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
               and value(lyrics, 'hasTrack'))
     show([npc], music=music, musicPosition='right')
     shot('05_song_priority.png')
+    legacy_lyric = dict(visible=True, source='music', original=music['cues'][1]['original'],
+                        translation=music['cues'][1]['translation'], channel='music')
+    for side in ('left', 'right'):
+        show([legacy_lyric], music=music, musicPosition=side)
+        check(side+' a playing lyric remains in its configured region',
+              value(lyrics,'hasLyrics') and not value(caption,'captionVisible'))
+        for lingering in (legacy_lyric, dict(legacy_lyric, source='radio')):
+            show([lingering], music=None, musicPosition=side)
+            check(side+' a lingering lyric never moves into the dialogue band when song state clears',
+                  not value(caption,'captionVisible') and not value(host,'hasContent'))
+        for channels in ([legacy_lyric, radio], [radio, legacy_lyric]):
+            show(channels, musicPosition=side)
+            check(side+' missing song snapshot keeps only the dialogue',
+                  value(caption, 'primary') == radio['translation'] and value(caption, 'prefix') == '电台：'
+                  and not value(lyrics, 'hasTrack'))
+        show([legacy_lyric, radio], music=music, musicPosition=side)
+        check(side+' lyrics and bottom dialogue are both visible in separate bands',
+              value(caption, 'captionVisible') and value(caption, 'primary') == radio['translation']
+              and value(lyrics, 'hasLyrics') and value(lyrics, 'currentText') == music['cues'][1]['translation']
+              and not value(caption, 'band').intersects(value(lyrics, 'lyricsBounds')))
+        cues = [dict(c, startSeconds=i*3, endSeconds=i*3+2) for i,c in enumerate(music['cues'])]
+        for at, context in ((-0.5,[cues[0]]),(5.4,[cues[1],cues[2]]),(9.0,[cues[2]])):
+            gap = dict(music, currentIndex=-1, positionSeconds=at, cues=context)
+            show([radio], music=gap, musicPosition=side)
+            rows = visible_lyric_rows(lyrics)
+            check(f'{side} at {at} keeps context visible without a highlighted lyric',
+                  len(rows)==len(context) and all(not value(row,'current') and row.opacity()<.75 for row in rows)
+                  and value(lyrics,'currentText')=='')
+            check(f'{side} at {at} keeps dialogue and song metadata independent',
+                  value(caption, 'primary') == radio['translation'] and value(lyrics, 'metadataVisible'))
+        show([], music=gap, musicPosition=side)
+        check(side+' dialogue can clear without clearing the dim context',
+              not value(caption,'captionVisible') and len(visible_lyric_rows(lyrics))==1)
+        show([], music=dict(music,currentIndex=2,cues=cues), musicPosition=side)
+        check(side+' highlights only the resumed sung line',
+              [value(row,'cueNumber') for row in visible_lyric_rows(lyrics) if value(row,'current')]==[2])
+    for position in ('top', 'bottom'):
+        show([radio], music=gap, musicPosition=position)
+        check(position+' leaves the band free of dim context',
+              not value(lyrics,'hasLyrics') and value(caption,'captionVisible'))
+    show([legacy_lyric], music=music, musicPosition='bottom')
+    check('explicit bottom lyrics still use the lyric overlay only',
+          value(lyrics,'horizontal') and value(lyrics,'hasLyrics') and not value(caption,'captionVisible'))
+    show([], music=gap, active=False)
+    check('pause clears the lyric context together with the song', not value(host,'hasContent'))
     show([npc], music=music, musicPosition='right', musicEnabled=False)
     check('hiding lyrics does not expose unrelated NPC output', not value(caption, 'captionVisible'))
     for track in (dict(music, visible=False), dict(music, audioId='')):
