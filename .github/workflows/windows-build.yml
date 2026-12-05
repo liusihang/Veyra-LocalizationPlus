@@ -146,6 +146,9 @@ jobs:
           python -m pip install --no-deps --only-binary=:all: --target C:\cuda-hdr nvidia-cuda-runtime-cu12==12.8.90
           if (-not (Test-Path C:\cuda-hdr\nvidia\cuda_runtime\include\cuda.h)) { throw 'cuda.h missing' }
 
+      - name: Prepare and verify the embedded GameSub runtime before compiling
+        run: python scripts/ci/full-installer.py runtime
+
       - name: Configure all streaming modes and verify compiled GPU features
         run: python scripts/ci/build-streaming.py configure
 

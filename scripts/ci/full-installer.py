@@ -166,15 +166,23 @@ def stage_gamesub():
                     ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     copy(ROOT/'scripts/gamesub/engine.json', GAMESUB/'engine.json')
     stage_hud(GAMESUB/'ui')
+    check_gamesub_runtime(GAMESUB)
+
+
+def stage_gamesub_native():
     for name in ('gamesub_compat.dll', 'gs_stream_native.dll'):
         paths = list(Path('C:/gs-native').rglob(name))
         assert len(paths) == 1
         copy(paths[0], GAMESUB/'app/gamesub'/name)
-    run(GAMESUB/'runtime/python.exe', '-B', '-c',
-        'import ctypes,pathlib,zstandard,numba,numpy,scipy,soundfile,gamesub.prepare_resources; '
-        'p=pathlib.Path(gamesub.prepare_resources.__file__).parent; '
-        '[ctypes.CDLL(str(p/n)) for n in ("gamesub_compat.dll","gs_stream_native.dll")]',
-        timeout=60)
+    check_gamesub_runtime(GAMESUB, native=True)
+
+
+def check_gamesub_runtime(root, *, native=False):
+    imports = 'import ctypes,pathlib,zstandard,numba,numpy,scipy,soundfile,gamesub.prepare_resources'
+    if native:
+        imports += ('; p=pathlib.Path(gamesub.prepare_resources.__file__).parent; '
+                    '[ctypes.CDLL(str(p/n)) for n in ("gamesub_compat.dll","gs_stream_native.dll")]')
+    run(root/'runtime/python.exe', '-B', '-c', imports, timeout=60)
 
 
 def build():
@@ -185,6 +193,9 @@ def build():
     official, runtime, nfiles = stage_app(installer)
     if not GAMESUB.exists():
         stage_gamesub()
+    if not all((GAMESUB/'app/gamesub'/n).is_file()
+               for n in ('gamesub_compat.dll', 'gs_stream_native.dll')):
+        stage_gamesub_native()
     compiler = WORK/'inno-7.1.1'
     if not (compiler/'ISCC.exe').is_file():
         run('gh','release','download','is-7_1_1','-R','jrsoftware/issrc','-p',INNO_FILE,'-D',WORK,timeout=180)
@@ -230,6 +241,7 @@ def smoke():
         if (APP/path).exists():
             assert digest(p)==digest(APP/path)
     assert not (g/'resources.json').exists() and not (g/'police').exists()
+    check_gamesub_runtime(g, native=True)
     # Install the synthetic compact fixture, which uses the same launcher/module as a full database.
     sys.path[:0] = [str(ROOT/'scripts/gamesub/python'), str(ROOT/'scripts/gamesub'),
                    str(ROOT/'scripts/gamesub/tests')]
@@ -255,5 +267,5 @@ def smoke():
 
 
 if __name__ == '__main__':
-    phases={'build':build,'smoke':smoke}
+    phases={'runtime':stage_gamesub,'build':build,'smoke':smoke}
     phases[sys.argv[1]]()
