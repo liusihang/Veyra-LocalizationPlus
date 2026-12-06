@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise song focus, neighbor softening and side-only radio motion on Qt Quick."""
+"""Exercise song focus, single-line bilingual neighbors and side-only radio motion on Qt Quick."""
 import argparse
 import json
 from pathlib import Path
@@ -57,8 +57,9 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
             show(position, displayMode=mode)
             rows = [item(prefix + str(i)) for i in (2, 3, 4)]
             label = f'{position} mode {mode}'
-            check(label + ' only current can show the secondary language',
-                  [value(row, 'showOriginal') for row in rows] == [False, mode == 2, False])
+            side = position in ('left', 'right')
+            check(label + ' side neighbors share the bilingual mode; elsewhere only current',
+                  [value(row, 'showOriginal') for row in rows] == [mode == 2 and side, mode == 2, mode == 2 and side])
             check(label + ' follows the selected primary language', all(
                 value(row, 'primaryText') == (f'Original lyric {i}' if mode == 1 else f'第{i}句，沿着海岸向前开')
                 for row, i in zip(rows, (2, 3, 4))))
@@ -66,8 +67,14 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
                   0 < rows[0].opacity() < rows[2].opacity() < rows[1].opacity() == 1)
             check(label + ' past is smaller than future and current',
                   0 < rows[0].scale() < rows[2].scale() < rows[1].scale() == 1)
-            check(label + ' blur never touches the current lyric',
-                  [value(row, 'softened') for row in rows] == [True, False, True])
+            check(label + ' neighbors recede to 60% (past) and 66% (next) of the current size',
+                  abs(rows[0].scale() - .60) < 1e-6 and abs(rows[2].scale() - .66) < 1e-6)
+            check(label + ' neighbors keep one line in each language',
+                  value(rows[0], 'lineLimit') == value(rows[2], 'lineLimit') == 1
+                  and value(rows[1], 'lineLimit') == value(overlay, 'currentLineLimit'))
+            check(label + ' no lyric renders through a downsampled layer', all(
+                  QQmlProperty.read(text, 'layer.enabled') is False
+                  for row in rows for text in row.childItems() if text.objectName()))
             name = 'currentHorizontalLyric' if position == 'bottom' else 'currentVerticalLyric'
             check(label + ' current lyric uses Regular while focus comes from its visual treatment',
                   value(item(name), 'font').weight() == QFont.Normal)
@@ -115,13 +122,26 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     settle(430)
     show('right', index=4, reducedMotion=False)
     settle(430)
-    check('advancing clears blur from the new current line', not value(item('verticalLyric4'), 'softened'))
-    check('advancing softens the old current line', value(item('verticalLyric3'), 'softened'))
+    check('advancing gives the new current line the current line limit',
+          value(item('verticalLyric4'), 'lineLimit') == value(overlay, 'currentLineLimit'))
+    check('advancing limits the old current line to one line', value(item('verticalLyric3'), 'lineLimit') == 1)
+    # Long side neighbors elide to a single line in both languages.
+    long_song = song(3)
+    for cue in long_song['cues']:
+        cue['original'] = 'The night keeps rolling over and I am driving down the coastline until dawn'
+        cue['translation'] = '沿着这条海岸公路一直向前开，直到天边出现第一道晨光，我们才停下来'
+    for position in ('left', 'right'):
+        show(position, music=long_song)
+        for i in (2, 4):
+            texts = {t.objectName(): t for t in item('verticalLyric' + str(i)).childItems() if t.objectName()}
+            primary, original = texts['neighborLyric'], texts['lyricOriginal' + str(i)]
+            check(f'{position} long neighbor {i} elides Chinese to one line',
+                  value(primary, 'lineCount') == 1 and value(primary, 'truncated'))
+            check(f'{position} long neighbor {i} elides English to one line',
+                  original.isVisible() and value(original, 'lineCount') == 1 and value(original, 'truncated'))
     show('right', active=False)
     check('disabled HUD stops the pulse timer', not value(window.findChild(QObject, 'songEqualizerTimer'), 'running'))
 
-    # Prove that the shipped layer actually changes software-rendered pixels,
-    # while current text remains identical. Inspect the real Text group property.
     show('right')
     before = window.grabWindow()
     veil = value(overlay, 'contrastBounds')
@@ -129,16 +149,6 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     inner_alpha = before.pixelColor(1915, int(veil.top()+28)).alpha()
     check('contrast veil feathers its upper edge', edge_alpha < inner_alpha)
     check('contrast veil stays faint even at the outer side', 0 < inner_alpha <= 65)
-    row = item('verticalLyric2')
-    text = next(x for x in row.childItems() if x.objectName() == 'neighborLyric')
-    check('neighbor text uses a real soft layer', QQmlProperty.read(text, 'layer.enabled') is True)
-    check('can disable the layer for the pixel comparison', QQmlProperty.write(text, 'layer.enabled', False))
-    settle()
-    after = window.grabWindow()
-    upper = QRectF(1460, 390, 450, 80).toRect()
-    current = QRectF(1460, 478, 450, 85).toRect()
-    check('softening changes actual neighbor pixels', before.copy(upper) != after.copy(upper))
-    check('softening leaves actual current pixels untouched', before.copy(current) == after.copy(current))
     # A left header above the lyrics must participate in the obstacle avoidance.
     obstacle = QRectF(20, 260, 440, 120)
     overlay.setProperty('topObstacle', obstacle)
