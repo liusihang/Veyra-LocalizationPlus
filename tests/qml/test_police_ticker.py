@@ -74,8 +74,8 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
                 mobility=dict(mode='car', description='红色跑车', colorKey='red', updatedAt=90),
                 location=dict(place='繁缕街', source='officer', updatedAt=98),
                 threat=dict(label='确认持械',certainty='confirmed',updatedAt=98),
-                deployments=[dict(unit='空中单位',stage='on_scene',updatedAt=99),
-                             dict(unit='战术单位',stage='en_route',updatedAt=99)],
+                deployments=[dict(unit='空中单位',stage='on_scene',updatedAt=98),
+                             dict(unit='战术单位',stage='en_route',updatedAt=98)],
                 clothing=[dict(subjectId='suspect_a', parts=dict(headgear=part('棒球帽','black'),
                     top=part('战术背心','blue'), bottom=part('长裤','black'))),
                     dict(subjectId='suspect_b', parts=dict(top=part('夹克','red',85)))])
@@ -97,7 +97,7 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
             apply(dict(visual=dict(state=visual, updatedAt=99)), short)
             headline = win.findChild(QObject,'policeVisualHeadline')
             header = headline.parentItem()
-            icon = next(x for x in header.childItems() if x.width() == 18 and x.height() == 18)
+            icon = next(x for x in descendants(header) if x.width() == 18 and x.height() == 18)
             age = win.findChild(QObject,'policeVisualAge')
             centre = panel.mapToScene(QPointF(0,panel.height()/2)).y()
             check(corner+' '+visual+' single-line card omits an empty divider', not divider.isVisible())
@@ -244,7 +244,12 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     # New short message and place reset their own scroll, not another fact clock.
     apply(base, short)
     check('new caption and place reset to their starts', val(ticker(),'offset') == 0 and val(visible('policeLocationValue')[0],'offset') == 0)
-    QTest.qWait(250)
+    # Fractional intermediate positions stay visible until the spring settles;
+    # wait for the actual geometry clock rather than its former rounded output.
+    for _ in range(100):
+        QTest.qWait(10)
+        if not val(hud, 'layoutAnimating'):
+            break
     check('panels shrink again after a long message', card.width() == short_card and plate().width() == short_caption)
     # Only unambiguous status-only repetitions can disappear; extra detail survives.
     pure = dict(short, text='失去目视，继续搜索。', identity='pure')
@@ -280,7 +285,7 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     win.setWidth(1920); win.setHeight(1080); QTest.qWait(30)
     hud.setProperty('videoRect',QRectF(0,0,1920,1080))
     more = copy.deepcopy(base)
-    more['deployments'].append(dict(unit='急救单位',stage='en_route',updatedAt=99))
+    more['deployments'].append(dict(unit='急救单位',stage='en_route',updatedAt=98))
     apply(more,short)
     check('a third support unit wraps and increases card height',
           len(visible('policeDeploymentChip')) == 3 and card.height() > short_height)
@@ -353,19 +358,16 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     check('wanted-only reported fallback uses the same received-report wording',
           val(visible('policeVisualHeadline')[0],'text') == '接到报案')
     groups = {
-        '等待空中单位': ('requested','ordered','authorized','dispatched','expected'),
-        '空中单位在途': ('en_route','arriving'),
+        '空中单位在途': ('requested','ordered','authorized','dispatched','expected','en_route','arriving','deploying'),
         '空中单位已到场': ('on_scene',),
         '空中单位撤离中': ('withdrawing','returning'),
         '空中单位已撤离': ('withdrawn',),
         '空中单位不可用': ('unavailable','refueling'),
-        '空中单位部署中': ('deploying',),
-        '空中单位通报': ('reported',),
     }
     for label, stages in groups.items():
         glyphs, tones = set(),set()
         for stage in stages:
-            raw = dict(unit='空中单位',stage=stage,label='旧的详细标签'+stage,updatedAt=99)
+            raw = dict(unit='空中单位',stage=stage,label='旧的详细标签'+stage,updatedAt=98)
             apply(dict(deployments=[raw]),short)
             chip = visible('policeDeploymentChip')[0]
             glyph = next(x for x in descendants(chip) if val(x,'text') and x.objectName() != 'policeDeploymentLabel')
@@ -376,10 +378,12 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
                   and val(hud,'status')['deployments'][0] == raw)
             check(stage+' only confirms arrival for an explicit on-scene report',val(chip,'urgent') == (stage == 'on_scene'))
         check(label+' uses one shared glyph and emphasis',len(glyphs) == len(tones) == 1)
-    for stage,label in [('ordered','路障待部署'),('deploying','路障部署中'),('on_scene','匝道路障已设置')]:
-        item = dict(unit='路障',stage=stage,label='匝道路障已设置' if stage=='on_scene' else '路障部署指令',updatedAt=99)
+    for stage,label in [('ordered','路障待部署'),('deploying','路障已设置'),('on_scene','路障已设置')]:
+        item = dict(unit='路障',stage=stage,label='匝道路障已设置' if stage=='on_scene' else '路障部署指令',updatedAt=98)
         apply(dict(deployments=[item]),short)
         check(stage+' roadblock retains a clear deployment or set label',val(visible('policeDeploymentLabel')[0],'text') == label)
+    apply(dict(deployments=[dict(unit='空中单位',stage='reported',updatedAt=98)]),short)
+    check('unspecified support mention is subtitle-only',not visible('policeDeploymentChip') and val(hud,'supportNotice') is None)
     states = [('reported',True,'white'),('responding',False,'grey'),('pursuit',False,'white'),
               ('visual_lost',False,'white'),('heat_known',False,'red'),
               ('heat_unknown',True,'red'),('inactive',False,'dark')]
@@ -420,11 +424,10 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
               pixel == caption_stroke_pixel and abs(val(caption_frame,'strokeColor').alphaF()-.22) < .01
               and val(caption_frame,'radius') == 2)
         image.save(str(args.out_dir/(state+'.png')))
-    # The idle deadline only hides the UI; it does not rewrite the confirmed snapshot.
+    # A real, already confirmed heat report does not vanish with a UI age threshold.
     hud.setProperty('currentTimeSec',200.)
     QTest.qWait(80)
-    check('silence hides the card without replacing the explicit wanted style',
-          not card.isVisible() and val(hud,'status')['wantedStyle']['state'] == 'inactive')
+    check('silence does not erase explicit wanted-style state',val(hud,'wantedDisplayState') == 'inactive')
     check('no QML warnings', not warnings)
     result = dict(success=True, checks=checks, count=len(checks), warnings=warnings,
                   status_max=300, caption_max=500, Windows_player_built=False)
