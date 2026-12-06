@@ -80,7 +80,13 @@ def installed(root):
         return BASE_REVISION
 
 def host(root):
-    target = json_file(path_in(root, 'update-version.json')).get('host')
+    try:
+        target = json_file(path_in(root, 'update-version.json')).get('host')
+    except FileNotFoundError:
+        # An overlay preserves update-version.json; older installs lack it.
+        state = path_in(root.parent, 'current-version.txt')
+        with state.open('rb') as stream:
+            target = stream.readline(64).decode('ascii').strip()
     if target not in HOSTS:
         raise ValueError('Unsupported Veyra host')
     return target

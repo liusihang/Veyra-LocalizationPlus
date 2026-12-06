@@ -32,6 +32,17 @@ class UpdateTest(unittest.TestCase):
         self.hud.parent.mkdir()
         self.hud.write_text('old HUD')
 
+    def test_existing_install_without_plugin_marker(self):
+        install = self.root / 'install'
+        game_sub = install / 'GameSub'
+        game_sub.mkdir(parents=True)
+        (install / 'current-version.txt').write_bytes(b'2.2.2\n\n')
+        self.assertEqual(u.host(game_sub), '2.2.2')
+        self.assertEqual(u.installed(game_sub), u.BASE_REVISION)
+        u.write_json(game_sub / 'update-version.json', {'host': '2.2.4', 'plugin': 5})
+        self.assertEqual(u.host(game_sub), '2.2.4')
+        self.assertEqual(u.installed(game_sub), 5)
+
     def test_three_sources_stage_then_restart(self):
         def read(raw, host):
             self.assertEqual(host, '2.2.4')

@@ -691,7 +691,7 @@ struct GameSubController::Impl {
     bool appearancePending = false;  // Browser presentation changes do not invalidate pending matches.
     GameSubAppearance appearance;
     int offsetMs = 0;
-    int npcMode = 0;
+    int npcMode = 1;
     quint64 npcModeRevision = 0;
     quint64 sessionId = 0, epoch = 1;
     qint64 expiresUs = 0, startedAtMs = 0, startupMs = -1, stopAtMs = 0, lastCreditAtMs = 0;

@@ -79,9 +79,9 @@ Display.Hud { id:hud; objectName:"hud"; width:1920; height:1080 }
         check(corner+' draws a vertical line before widening',any(x['frame'][2]<=2.1 and x['frame'][3]>x['card'][3]*.8 for x in samples))
         check(corner+' widens the panel after the line',widths[2]<widths[-1]-20 and len(set(widths))>5)
         check(corner+' radio unfolds with the same sequence',radio_widths[2]<radio_widths[-1]-20)
-        check(corner+' always retains its original side safety margin',
-              all(abs(x['frame'][0]-32)<.02 and abs(x['radio_frame'][0]-32)<.02 for x in samples) if corner=='topLeft' else
-              all(abs(x['frame'][0]+x['frame'][2]-1888)<.02 and abs(x['radio_frame'][0]+x['radio_frame'][2]-1888)<.02 for x in samples))
+        check(corner+' retains the detail card side margin and reveals radio from its left edge',
+              all((abs(x['frame'][0]-32)<.02 if corner=='topLeft' else abs(x['frame'][0]+x['frame'][2]-1888)<.02)
+                  and abs(x['radio_frame'][0]-x['radio'][0])<.02 for x in samples))
         check(corner+' keeps layout allocation stable while the frame unfolds',len({x['card'][3] for x in samples})==1)
         check(corner+' entry takes longer than the previous 150ms fade',widths[6]<widths[-1]-10)
         check(corner+' settles at the existing safe edges',abs(rect(surface).left()-32)<.02 if corner=='topLeft' else abs(rect(surface).right()-1888)<.02 and abs(rect(surface).bottom()-948)<.02)
@@ -126,59 +126,14 @@ Display.Hud { id:hud; objectName:"hud"; width:1920; height:1080 }
     apply(caption=None);QTest.qWait(60)
     check('closing caption retains its last scroll position instead of jumping to the start',abs(val(tick,'offset')-offset)<.01)
     apply(reducedMotion=True);QTest.qWait(30)
-    # A support-only card follows the whole card's 60-second idle lifetime.
-    apply(policeStatus=None);QTest.qWait(50)
+    # A support-only card expires in time; its last display must survive its exit.
     apply(policePosition='bottomRight',reducedMotion=True,policeStatus=dict(deployments=[dict(unit='空中单位',stage='en_route',updatedAt=80)]),caption=None,timeSeconds=99)
-    QTest.qWait(50);apply(reducedMotion=False,timeSeconds=139.9);QTest.qWait(70)
-    check('support-only card and its last row remain visible before 60 seconds',
-          card.isVisible() and len(val(police,'deploymentItems'))==1)
-    apply(timeSeconds=140);QTest.qWait(70)
+    QTest.qWait(50);apply(reducedMotion=False,timeSeconds=101);QTest.qWait(70)
     check('expired support retains the last visible card until exit completes',card.isVisible() and len(val(police,'deploymentItems'))==1 and val(h,'hasContent'))
     QTest.qWait(340);check('expired support releases its host afterwards',not val(h,'hasContent'))
-    # The production lastReport stamp includes confirmed speech that adds no new fact.
-    detail = dict(full, lastReport=dict(confirmed=True, updatedAt=100))
-    apply(policeStatus=detail,caption=None,timeSeconds=100,reducedMotion=True);QTest.qWait(55)
-    apply(timeSeconds=159.9);QTest.qWait(55)
-    check('ordinary detail is visible just before 60 seconds of silence', card.isVisible())
-    apply(timeSeconds=160);QTest.qWait(55)
-    check('ordinary detail clears exactly at 60 seconds', not card.isVisible())
-    renewed = dict(full,lastReport=dict(confirmed=True,updatedAt=150))
-    apply(policeStatus=renewed,timeSeconds=160);QTest.qWait(55)
-    check('confirmed metadata with no new HUD fact refreshes the idle deadline',card.isVisible())
-    apply(timeSeconds=209.9);QTest.qWait(55)
-    check('old facts remain last reported while recent radio keeps the card alive',card.isVisible())
-    apply(timeSeconds=210);QTest.qWait(55)
-    check('metadata activity also expires after its own 60 seconds', not card.isVisible())
-    # A recognized caption without a metadata projection still counts as
-    # radio activity. Repeated delivery and provisional matches do not renew it.
-    apply(policeStatus=None,timeSeconds=100);QTest.qWait(55)
-    apply(policeStatus=detail);QTest.qWait(55)
-    apply(caption=dict(caption,presentationId='new-radio'),timeSeconds=150);QTest.qWait(55)
-    apply(timeSeconds=209.9);QTest.qWait(55)
-    check('confirmed caption without matching metadata renews the card',card.isVisible())
-    apply(timeSeconds=210);QTest.qWait(55)
-    check('a held caption does not repeatedly renew the card',not card.isVisible() and plate().isVisible())
-    apply(caption=dict(caption,presentationId='next-radio',provisional=True),timeSeconds=211);QTest.qWait(55)
-    check('provisional radio never reopens expired details',not card.isVisible())
-    # The real stand-down projection clears the old facts and supplies only a
-    # search marker; its sentence remains on the separately timed radio plate.
-    apply(policeStatus=None,caption=None,timeSeconds=100);QTest.qWait(55)
-    apply(policeStatus=detail);QTest.qWait(55)
-    stop = dict(search=dict(state='standdown',updatedAt=102),lastReport=dict(confirmed=True,updatedAt=102))
-    stop_caption = dict(caption,presentationId='stop',translation='所有出警单位撤回。')
-    apply(policeStatus=stop,caption=stop_caption,timeSeconds=102,reducedMotion=False);QTest.qWait(70)
-    check('confirmed stand-down starts the normal card exit',card.isVisible() and not val(police,'hasAnyStatus'))
-    QTest.qWait(340)
-    check('stand-down leaves the radio sentence visible with no replacement detail card',
-          not card.isVisible() and plate().isVisible() and val(plate(),'presented')['text']=='所有出警单位撤回。')
-    apply(policeStatus=dict(stop,lastReport=dict(confirmed=True,updatedAt=103)),timeSeconds=103);QTest.qWait(55)
-    check('unrelated radio does not reopen a stood-down search',not card.isVisible())
-    apply(policeStatus=dict(stop,visual=dict(state='lost',updatedAt=104)),timeSeconds=104,reducedMotion=True);QTest.qWait(70)
-    check('a newer lost-visual report can show again without falsely treating sight loss as stand-down',
-          card.isVisible() and val(police,'visualState')=='lost')
     # Temporary alert can be the only content, and must retain its own text.
-    apply(reducedMotion=True,caption=None,timeSeconds=100,policeStatus=dict(majorEvent=dict(kind='officer_down',label='警员倒地',updatedAt=99)))
-    QTest.qWait(40);apply(reducedMotion=False,timeSeconds=106);QTest.qWait(70)
+    apply(reducedMotion=True,timeSeconds=100,policeStatus=dict(deployments=[dict(unit='路障',stage='deploying',updatedAt=100)]))
+    QTest.qWait(40);apply(reducedMotion=False,policeStatus=None);QTest.qWait(70)
     alert=w.findChild(QQuickItem,'policeMajorEvent')
     check('expired alert retains the host during side exit',alert.isVisible() and val(h,'hasContent'))
     QTest.qWait(340);check('expired last alert releases the host',not val(h,'hasContent'))

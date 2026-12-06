@@ -1690,6 +1690,8 @@ private:
     bool dlaaAllowed();
     // 抖音直播伴侣 running (gfx/PresentationHooks.h): Realtime GPU priority is capped at
     // High while it runs and restored when it exits; 监控软件兼容 "off" leaves it alone.
+    void updateGameSubGpuPriorityCap();
+    void applyCoRunningCap();
     void updateLiveCompanionCompat();
     // The settings the UI is showing: the facade's pending copy, which the
     // engine has been asked to apply. Every settings property reads this, so

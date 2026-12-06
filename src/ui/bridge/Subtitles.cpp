@@ -146,6 +146,7 @@ void QmlPlayerBridge::tickSubtitles() {
     if (changed) emit subtitlesChanged();
 
     const auto& s = i.snapshot;
+    updateGameSubGpuPriorityCap();
     gameSub_->setPlaybackActive(gameSubEnabled() && gameSubPlaybackAllowed(s.running, s.image, s.failed,
         i.openingSource, s.transport == engine::TransportState::Playing), s.sessionId);
     liveTranslation_->setPlayback(s.sessionId, !gameSubEnabled() && s.running && !s.image &&
@@ -233,7 +234,7 @@ void QmlPlayerBridge::setGameSubDisplayMode(int mode) {
     setPreference(QStringLiteral("gameSubDisplayMode"), static_cast<int>(validatedGameSubDisplayMode(mode)));
 }
 
-int QmlPlayerBridge::gameSubNpcMode() const { return impl_->prefInt("gameSubNpcMode", 0) == 1 ? 1 : 0; }
+int QmlPlayerBridge::gameSubNpcMode() const { return impl_->prefInt("gameSubNpcMode", 1) == 1 ? 1 : 0; }
 void QmlPlayerBridge::setGameSubNpcMode(int mode) {
     setPreference(QStringLiteral("gameSubNpcMode"), mode == 1 ? 1 : 0);
 }

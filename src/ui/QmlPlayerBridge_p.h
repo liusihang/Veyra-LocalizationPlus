@@ -480,6 +480,7 @@ struct QmlPlayerBridge::Impl {
     QVariantList componentList; bool componentListRead = false;
     ModelAssets* anrInstaller = nullptr; // QObject child of the bridge.
     bool anrInstallCancelled = false;
+    bool gameSubGpuPriorityCap = false;
     bool liveCompanionCap = false;   // updateLiveCompanionCompat
     int captureHiddenRates = 0;   // set with captureRateCache
     template <class Build> const QVariantList& captureList(CaptureListCache& cache, const std::wstring& a, const std::wstring& b, Build&& build) {
