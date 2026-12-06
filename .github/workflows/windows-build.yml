@@ -47,6 +47,9 @@ jobs:
         with:
           arch: x64
 
+      - name: Build the AMD FidelityFX optical flow SDK
+        run: scripts/ci/build-amd-optical-flow.ps1 -SdkDir C:/sdk-src
+
       - name: Restore cargo-c
         id: cargo-c-cache
         uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
@@ -148,6 +151,11 @@ jobs:
 
       - name: Prepare and verify the embedded GameSub runtime before compiling
         run: python scripts/ci/full-installer.py runtime
+
+      - name: Verify independent GameSub update fallback and rollback
+        env:
+          PYTHONPATH: scripts/gamesub/python
+        run: python -m unittest discover -s scripts/gamesub/tests -p test_update_manager.py -v
 
       - name: Configure all streaming modes and verify compiled GPU features
         run: python scripts/ci/build-streaming.py configure

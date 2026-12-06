@@ -1476,6 +1476,7 @@ Window {
     }
     Component.onCompleted: {
         if (veyra.updates.officialUpdatesEnabled !== false) veyra.updates.startAutomaticCheck()
+        veyra.gameSubUpdates.automaticCheck()
         applyStartupSize()
         // Open on the configured page: the user's saved preference, or the
         // override a test passes on the command line.

@@ -128,6 +128,7 @@ def stage_app(installer):
     for name in ('veyra-camera-setup.exe', 'veyra-virtualcam64.dll'):
         copy(BUILD/'virtualcam'/name, APP/'virtualcam'/name)
     copy(BUILD/'virtualcam-x86/virtualcam/veyra-virtualcam32.dll', APP/'virtualcam/veyra-virtualcam32.dll')
+    copy(ROOT/'third_party_local/amd/FidelityFX-SDK/sdk/LICENSE.txt', APP/'licenses/ci/FidelityFX-SDK-1.1.4/LICENSE.txt')
     for name in ('LICENSE','THIRD_PARTY_NOTICES.md','i18n/catalog.json'):
         copy(ROOT/name, APP/name)
     for prefix in (ABI, Path('C:/dovi')):
@@ -166,6 +167,7 @@ def stage_gamesub():
                     ignore=shutil.ignore_patterns('__pycache__', '*.pyc'))
     copy(ROOT/'scripts/gamesub/engine.json', GAMESUB/'engine.json')
     stage_hud(GAMESUB/'ui')
+    write(GAMESUB/'update-version.json', {'plugin': 1, 'host': VERSION})
     check_gamesub_runtime(GAMESUB)
 
 
@@ -178,7 +180,8 @@ def stage_gamesub_native():
 
 
 def check_gamesub_runtime(root, *, native=False):
-    imports = 'import ctypes,pathlib,zstandard,numba,numpy,scipy,soundfile,gamesub.prepare_resources'
+    imports = ('import ctypes,pathlib,sys,zstandard,numba,numpy,scipy,soundfile,gamesub.prepare_resources;'
+               " assert ctypes.CDLL(str(pathlib.Path(sys.executable).parent / 'libcrypto-3.dll')).EVP_DigestVerify")
     if native:
         imports += ('; p=pathlib.Path(gamesub.prepare_resources.__file__).parent; '
                     '[ctypes.CDLL(str(p/n)) for n in ("gamesub_compat.dll","gs_stream_native.dll")]')

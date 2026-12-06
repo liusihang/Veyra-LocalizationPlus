@@ -136,7 +136,7 @@ def build_setup(args):
                 if not source.is_file() or "__pycache__" in source.parts or source.suffix == ".pyc":
                     continue
                 rel = source.relative_to(gamesub)
-                if rel.parts[0] not in {"app", "libs", "runtime", "licenses", "ui", "engine.json"}:
+                if rel.parts[0] not in {"app", "libs", "runtime", "licenses", "ui", "engine.json", "update-version.json"}:
                     raise ValueError(f"Unexpected GameSub install file: {rel}")
                 if source.resolve() != gamesub / rel or source.suffix.lower() in {".sqlite", ".wav", ".opus", ".flac"}:
                     raise ValueError(f"Unsafe or non-runtime GameSub install file: {rel}")

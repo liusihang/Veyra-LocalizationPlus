@@ -49,9 +49,13 @@ def configure():
             '-DPROTOBUF_PROTOC_EXECUTABLE=C:/streaming/protoc/bin/protoc.exe']
     run(*args)
     commands = subprocess.check_output(['ninja', '-C', str(BUILD), '-t', 'commands', 'veyra_qml_ui'], text=True)
+    if 'NvOfSession.cpp' not in commands or 'NvOfSessionStub.cpp' in commands:
+        raise RuntimeError('Required NVIDIA optical flow implementation is absent')
+    if not all(name in commands for name in ('ffx_opticalflow_x64.lib', 'ffx_backend_dx12_x64.lib')):
+        raise RuntimeError('Required AMD optical flow libraries are absent from the link command')
     required = ['VEYRA_ENABLE_REMOTEPLAY', 'VEYRA_ENABLE_MOONLIGHT', 'VEYRA_ENABLE_XBOX',
                 'VEYRA_HAS_NGX_CORE_CACHE', 'VEYRA_HAVE_CUDA_DRIVER_HEADERS',
-                'VEYRA_HAS_RIFE_DML', 'VEYRA_HAS_FSR', 'VEYRA_HAS_XESS', 'VEYRA_HAS_AMF']
+                'VEYRA_HAS_RIFE_DML', 'VEYRA_HAS_FSR', 'VEYRA_HAS_XESS', 'VEYRA_HAS_AMF', 'VEYRA_HAS_AMD_OF']
     for flag in required:
         if not re.search(r'[/-]D' + flag + r'=1\b', commands):
             raise RuntimeError('Required compiled feature absent: ' + flag)

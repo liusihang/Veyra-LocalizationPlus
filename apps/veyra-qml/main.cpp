@@ -78,6 +78,7 @@
 #include "veyra/base/PortableLayout.h"
 #include "ProfileInstance.h"
 #include "GameSubSelfTest.h"
+#include "../../src/ui/GameSubUpdates.h"
 
 using namespace veyra;
 
@@ -863,6 +864,8 @@ static int runApplication(int argc, char** argv, QString& restartProgram, QStrin
         if (!protocolUrl.isEmpty()) break;
     }
     logStartupStage(startupOrigin, "bridge-start");
+    if (!updateProbe) ui::GameSubUpdates::applyAtStartup(ui::gameSubRoot(
+        QDir(QCoreApplication::applicationDirPath()).filesystemPath()));
     ui::QmlPlayerBridge bridge(controller, dataDirectory);
     logStartupStage(startupOrigin, "bridge-ready");
     if (updateProbe && portable::releaseVersion(bridge.version()) != QString::fromLatin1(argv[2])) return 2;

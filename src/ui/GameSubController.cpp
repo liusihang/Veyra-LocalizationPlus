@@ -151,6 +151,8 @@ struct GameSubController::Impl {
         const bool multiResource = !resources.isEmpty();
         const auto config = root.absoluteFilePath(QStringLiteral("engine.json"));
         QStringList missing;
+        if (QFileInfo::exists(root.filePath(QStringLiteral(".updates/transaction.json"))))
+            missing << q.tr("GameSub 更新尚未恢复，请重启 Veyra");
         if (!QFileInfo(python).isFile())
             missing << q.tr("缺少字幕运行时（GameSub/runtime/python.exe）");
         if (!multiResource && database.isEmpty())
