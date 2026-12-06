@@ -58,7 +58,31 @@ bridge.caption = dict(visible=True, source='radio', original='Next caption', tra
 bridge.captionChanged.emit()
 wait()
 assert surface.isVisible(), 'A later caption must reopen the hidden HUD'
+assert not any(bridge.obs_states), 'OBS output is off by default'
+bridge.obs_enabled = True
+bridge.preferencesChanged.emit()
+wait()
+obs_state = bridge.obs_states[-1]
+assert obs_state['caption'] == bridge.caption and 'layout' not in obs_state
+assert surface.isVisible() and not bridge.recorded_states, 'OBS must not change preview or recording'
+local_layer = host.findChild(QQuickItem, 'videoOverlayLayer')
+assert local_layer is not None
+assert abs(value(local_layer, 'pixelRatio') - surface.devicePixelRatio()) < 1e-6, (
+    'Local HUD must use the actual window DPI, independent of the OBS raster',
+    value(local_layer, 'pixelRatio'), surface.devicePixelRatio())
+bridge.source_present = False
+bridge.snapshotChanged.emit()
+wait()
+assert bridge.obs_states[-1] == {}, 'A closed source clears the OBS output'
+bridge.source_present = True
+bridge.snapshotChanged.emit()
+wait()
+assert bridge.obs_states[-1]['caption'] == bridge.caption and surface.isVisible()
+bridge.obs_enabled = False
+bridge.preferencesChanged.emit()
+wait()
+assert bridge.obs_states[-1] == {} and surface.isVisible(), 'Disabling OBS clears it and leaves preview on'
 assert not warnings, warnings
 engine.deleteLater()
 wait()
-print('PRODUCTION_HUD_STARTUP_GEOMETRY_AND_FIRST_CAPTION_PASS')
+print('PRODUCTION_HUD_STARTUP_AND_OBS_BINDINGS_PASS')

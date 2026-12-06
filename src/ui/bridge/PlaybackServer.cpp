@@ -21,6 +21,53 @@
 namespace veyra::ui {
 namespace {
 constexpr qsizetype maxHeaders=8192,maxBody=65536;
+constexpr auto hudPage=R"HTML(<!doctype html>
+<html><meta charset="utf-8"><title>GameSub HUD</title>
+<style>html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+canvas{display:block;width:100%;height:100%;object-fit:contain}</style>
+<canvas width="1920" height="1080"></canvas>
+<script>
+const canvas=document.querySelector('canvas'), ctx=canvas.getContext('2d');
+let revision='', painted=false;
+function clear(){
+    if(painted) ctx.clearRect(0,0,canvas.width,canvas.height);
+    revision=''; painted=false;
+}
+async function update(){
+    const start=performance.now();
+    let interval=16;
+    try {
+        const headers=revision ? {'If-None-Match':revision} : {};
+        const raster=innerWidth>=3840 && innerHeight>=2160 ? '/2160'
+            : innerWidth>=2560 && innerHeight>=1440 ? '/1440' : '';
+        const r=await fetch('/gamesub-hud/frame'+raster,{headers,cache:'no-store',signal:AbortSignal.timeout(800)});
+        if(r.status===200){
+            const image=await createImageBitmap(await r.blob());
+            if(canvas.width!==image.width || canvas.height!==image.height){
+                canvas.width=image.width; canvas.height=image.height;
+            } else { ctx.clearRect(0,0,canvas.width,canvas.height); }
+            ctx.drawImage(image,0,0); image.close();
+            revision=r.headers.get('ETag')||''; painted=true;
+        } else if(r.status===304){
+            // A static HUD stays on screen without retransmitting its pixels.
+        } else { clear(); interval=r.status===204 ? 40 : 250; }
+    } catch(e){ clear(); interval=250; }
+    setTimeout(update,Math.max(0,interval-(performance.now()-start)));
+}
+update();
+</script></html>)HTML";
+
+void respondHud(QTcpSocket* socket, const char* status, const char* type={}, const QByteArray& body={},
+                const QByteArray& etag={}) {
+    QByteArray head="HTTP/1.1 "+QByteArray(status)+"\r\nCache-Control: no-store\r\nConnection: close\r\n";
+    head+="Cross-Origin-Resource-Policy: same-origin\r\nX-Frame-Options: DENY\r\n";
+    if(type) head+="Content-Type: "+QByteArray(type)+"\r\n";
+    if(!etag.isEmpty()) head+="ETag: "+etag+"\r\n";
+    if(body.size() || type) head+="Content-Length: "+QByteArray::number(body.size())+"\r\n";
+    socket->write(head+"\r\n");
+    if(!body.isEmpty()) socket->write(body);
+    socket->disconnectFromHost();
+}
 bool extensionOrigin(const QByteArray& origin){
     constexpr auto prefix="chrome-extension://";
     if(!origin.startsWith(prefix))return false;
@@ -123,6 +170,32 @@ void PlaybackServer::handleRequest(QTcpSocket* socket,const QByteArray& request)
         respond(socket,400,R"({"ok":false,"error":"invalid request framing"})",origin);return;
     }
     const auto& method=start[0];const auto& path=start[1];
+    const int hudHeight=path=="/gamesub-hud/frame/2160" ? 2160 : path=="/gamesub-hud/frame/1440" ? 1440
+        : path=="/gamesub-hud/frame" ? 1080 : 0;
+    if (path=="/gamesub-hud/" || hudHeight) {
+        const auto site=headers.value("sec-fetch-site");
+        if (headers.contains("origin") || (!site.isEmpty() && site!="same-origin" && site!="none")) {
+            respond(socket,403,R"({"ok":false,"error":"browser source must use the local HUD URL"})");
+            return;
+        }
+        if (method!="GET" || !gameSubHud_ || request.size()!=end+4) {
+            respond(socket,404,R"({"ok":false,"error":"not found"})");
+            return;
+        }
+        if (path=="/gamesub-hud/") {
+            respondHud(socket,"200 OK","text/html; charset=utf-8",hudPage);
+        } else {
+            const auto frame=gameSubHud_(hudHeight);
+            if (frame.png.isEmpty()) {
+                respondHud(socket,"204 No Content");
+            } else {
+                const auto tag="\""+QByteArray::number(frame.revision)+"\"";
+                if (headers.value("if-none-match")==tag) respondHud(socket,"304 Not Modified",nullptr,{},tag);
+                else respondHud(socket,"200 OK","image/png",frame.png,tag);
+            }
+        }
+        return;
+    }
     if (path.startsWith("/control/")) {
         if (headers.contains("origin") || headers.contains("sec-fetch-site") || headers.contains("sec-fetch-mode") ||
             headers.contains("sec-fetch-dest") || headers.contains("sec-fetch-user")) {

@@ -267,6 +267,10 @@ Window {
     readonly property var gameSubRecordingState: veyra.recordingState?.includeGameSubHud === true ? gameSubHudState : null
     onGameSubRecordingStateChanged: if (gameSubRecordingState) veyra.updateRecordingHud(gameSubRecordingState)
 
+    readonly property var gameSubObsState: veyra.preferences.gameSubObsHud === true && veyra.hasSource
+        ? gameSubHudState : null
+    onGameSubObsStateChanged: veyra.updateGameSubObsHud(gameSubObsState || {})
+
     // One owned, transparent Qt Quick surface above the native D3D12 HWND.
     // It adds no video texture, GPU readback, browser, taskbar entry or input grab.
     Window {
@@ -312,6 +316,7 @@ Window {
             source: veyra.gameSubHudSource
             hudState: Object.assign({},root.gameSubHudState,{
                 layout: videoOverlayWindow.layoutData,
+                pixelRatio: videoOverlayWindow.pixelRatio,
                 bottomInset: veyra.subtitleBottomInset
             })
             onLoadFailed: message => {

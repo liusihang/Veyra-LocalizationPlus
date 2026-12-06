@@ -140,8 +140,29 @@ void QmlPlayerBridge::attachLocalCaptureControl(PlaybackServer& server) {
     server.setControlHandlers([bridge](CaptureControlAction action) {
         return bridge ? bridge->dispatchLocalCaptureControl(action) : CaptureControlResult::Unavailable;
     }, [bridge] { return bridge ? bridge->localCaptureControlState() : QJsonObject{}; });
+    server.setGameSubHudHandler([bridge](int height) {
+        return bridge ? bridge->impl_->gameSubObsOutput.frame(height,[bridge]{return bridge->gameSubHudSource();}) : GameSubHudFrame{};
+    });
     connect(&server, &PlaybackServer::controlChanged, this, &QmlPlayerBridge::localCaptureControlChanged);
     emit localCaptureControlChanged();
+}
+
+void QmlPlayerBridge::updateGameSubObsHud(const QVariantMap& state) {
+    impl_->gameSubObsOutput.setState(impl_->localCaptureServer && impl_->prefBool("gameSubObsHud",false),state);
+}
+
+QString QmlPlayerBridge::gameSubObsHudUrl() const {
+    const auto* server=impl_->localCaptureServer.data();
+    return server ? QStringLiteral("http://127.0.0.1:%1/gamesub-hud/").arg(server->serverPort()) : QString{};
+}
+
+void QmlPlayerBridge::copyGameSubObsHudUrl() {
+    const auto url=gameSubObsHudUrl();
+    if (url.isEmpty()) return;
+    if (auto* clipboard=QGuiApplication::clipboard()) {
+        clipboard->setText(url);
+        emit notice(tr("已复制 OBS HUD 地址"),false);
+    }
 }
 
 bool QmlPlayerBridge::localCaptureControlAvailable() const {

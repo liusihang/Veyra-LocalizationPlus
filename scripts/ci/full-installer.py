@@ -243,6 +243,11 @@ def smoke():
         assert p.is_file()
         if (APP/path).exists():
             assert digest(p)==digest(APP/path)
+    for name in ('Main.qml', 'SettingsPage.qml'):
+        rel = 'qml/Veyra/' + name
+        assert digest(app/rel) == digest(ROOT/rel), rel
+    for name in ('Hud.qml', 'VideoOverlayLayer.qml', 'PoliceChannelOverlay.qml', 'RadioLyricsOverlay.qml'):
+        assert digest(g/'ui'/name) == digest(ROOT/'qml/Veyra/overlay'/name), name
     assert not (g/'resources.json').exists() and not (g/'police').exists()
     check_gamesub_runtime(g, native=True)
     # Install the synthetic compact fixture, which uses the same launcher/module as a full database.
@@ -266,7 +271,7 @@ def smoke():
     finally:
         testcase.doCleanups()
     write(OUT/'installer-smoke.json',dict(silent_install=True, launch=True,
-        compact_resources_byte_exact=True, build_installed=VERSION, hardware_tested=False))
+        compact_resources_byte_exact=True, obs_hud_files_byte_exact=True, build_installed=VERSION, hardware_tested=False))
 
 
 if __name__ == '__main__':

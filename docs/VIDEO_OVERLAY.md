@@ -6,6 +6,8 @@
 
 在「设置 → 录制」打开「录制时包含 GameSub HUD」，下次手动录制会在 MP4 的视频画面中叠加已启用的 GameSub 字幕、歌词和警频显示。默认关闭，不影响预览；即时回放仍保持原样。录制复用同一份 `Hud.qml`，按实际录制帧尺寸布局，不受预览窗口尺寸、菜单和控制条影响。此功能随宿主更新，HUD 接口仍为 1。
 
+在「设置 → 游戏字幕增强」打开「OBS 独立 HUD」，将界面里的地址（默认 `http://127.0.0.1:18765/gamesub-hud/`）加入同一台电脑的 OBS「浏览器」源。浏览器源可设为 1920×1080、2560×1440 或 3840×2160，HUD 按对应尺寸重新绘制。要用同一个原生 4K HUD 覆盖多个输出尺寸，保留浏览器源 3840×2160，在 OBS 中等比缩到 1440p 或 1080p。把 HUD 置于 Veyra 视频源之上，与游戏画面内容对齐。此源复用 `Hud.qml`，保留字幕、歌词、警频卡片和动画；可在 OBS 单独显示、裁切或调整。开关默认关闭，仅在浏览器源请求时绘制 HUD，不改视频帧或 MP4 录制设置。此功能需要新版播放器宿主与配套的 `qml/Veyra/Main.qml`、`SettingsPage.qml`；单独更新显示包或字幕库不会增加此功能。同一场景只需一个 HUD 源。若捕获整台显示器且已录到屏幕 HUD，不必再添加该源。
+
 ## 数据与绘制
 
 `GameSubController` 继续管理识别进程、epoch、音频时间及字幕有效期。`channelCaptions()` 保留已校验包中的频道，不改变识别算法。`QmlPlayerBridge.gameSubCaption` 输出原始英文、定稿译文、来源、audioId 及可选 channels；暂停、禁用、切源及重置继续由现有播放合同清空。
@@ -31,7 +33,7 @@ VideoOverlayLayer {
 
 ## 原生视频与透明窗口
 
-Veyra 视频位于独立 D3D12 子 HWND，普通主窗口 QML 文字会被其遮住。`Main.qml` 增加同进程的透明 Qt Quick 附属 Window，使用 Tool、Frameless、TransparentForInput、DoesNotAcceptFocus，跟随 videoHost 位置、大小和屏幕 DPI。它不读回视频、不把视频搬入 QML，也不切换用户选择的 UI 绘制后端。
+Veyra 视频位于独立 D3D12 子 HWND，普通主窗口 QML 文字会被其遮住。`Main.qml` 增加同进程的透明 Qt Quick 附属 Window，使用 Tool、Frameless、TransparentForInput、DoesNotAcceptFocus，跟随 videoHost 位置、大小和屏幕 DPI。它按窗口像素密度绘制，不受 OBS 分辨率影响。警频线条和图标按实际显示尺寸栅格化，歌词邻句在高清屏上保留既定的柔化比例。它不读回视频、不把视频搬入 QML，也不切换用户选择的 UI 绘制后端。
 
 `VideoOverlayLayout.h` 复用既有 PreviewView 与 GameSubBand，在物理像素中投影缩放、平移、旋转、黑边、原生像素及自适应宽屏，再转换成 QML 逻辑坐标；控件避让距离也按同一 DPI 转换。无有效视频或字幕区域时返回空矩形。
 

@@ -14,6 +14,7 @@ Item {
     property real bottomInset: 0
     property rect topObstacle: Qt.rect(0,0,0,0)
     property bool reducedMotion: false
+    property real pixelRatio: 1
     readonly property real hudScale: Math.max(0,Math.min(videoRect.width/1920,videoRect.height/1080))
     readonly property real canvasLeft: videoRect.x+(videoRect.width-1920*hudScale)/2
     readonly property real canvasTop: videoRect.y+(videoRect.height-1080*hudScale)/2
@@ -222,7 +223,7 @@ Item {
         readonly property real frontness: Math.max(0,1-Math.abs(wheelPhase))
         readonly property bool softened: visible && rowHorizontal===root.horizontal && !current
             && (root.hasContext || Math.abs(root.currentCueIndex-cueNumber)===1)
-        readonly property real softResolution: beforeCenter ? .58 : .72
+        readonly property real softResolution: (beforeCenter ? .58 : .72)*Math.max(1,root.hudScale*root.pixelRatio)
         readonly property string primaryText: root.primary(sourceText,translatedText)
         readonly property bool showOriginal: current && root.displayMode===2 && sourceText.trim().length>0
             && translatedText.trim().length>0 && sourceText!==translatedText

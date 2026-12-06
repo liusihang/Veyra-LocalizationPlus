@@ -33,6 +33,34 @@ int main(int argc, char** argv) {
         return QByteArray("POST /play HTTP/1.1\r\nHost: ")+host+"\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: "+QByteArray::number(body.size())+"\r\n"+extra+"\r\n"+body;
     };
     check(request("GET /ping HTTP/1.1\r\nHost: "+host+"\r\n\r\n").startsWith("HTTP/1.1 200"),"ping");
+    const auto hudGet=[&](const QByteArray& path,const QByteArray& extra=QByteArray()) {
+        return request("GET "+path+" HTTP/1.1\r\nHost: "+host+"\r\n"+extra+"\r\n");
+    };
+    int framesRead=0, requestedHeight=0;
+    veyra::ui::GameSubHudFrame hud;
+    const QByteArray page="/gamesub-hud/", frame=page+"frame";
+    check(hudGet(page).startsWith("HTTP/1.1 404"),"HUD route requires registration");
+    server.setGameSubHudHandler([&](int height){++framesRead;requestedHeight=height;return hud;});
+    const auto html=hudGet(page);
+    check(html.startsWith("HTTP/1.1 200") && html.contains("Content-Type: text/html") &&
+          html.contains("canvas width=\"1920\" height=\"1080\"") && framesRead==0,"local transparent OBS page");
+    check(hudGet(frame,"Sec-Fetch-Site: cross-site\r\n").startsWith("HTTP/1.1 403") && framesRead==0,
+          "other websites cannot activate or read the HUD");
+    check(hudGet(frame,"Origin: "+origin+"\r\n").startsWith("HTTP/1.1 403") && framesRead==0,
+          "extension CORS does not apply to the HUD");
+    check(hudGet(frame).startsWith("HTTP/1.1 204") && requestedHeight==1080,
+          "default HUD is 1080p and empty frames clear the browser canvas");
+    check(hudGet(frame+"/1440").startsWith("HTTP/1.1 204") && requestedHeight==1440,"request native QHD");
+    check(hudGet(frame+"/2160").startsWith("HTTP/1.1 204") && requestedHeight==2160,"request native UHD");
+    check(hudGet(frame+"/4320").startsWith("HTTP/1.1 404") && requestedHeight==2160,"unsupported extents do not allocate a scene");
+    hud={1,QByteArray::fromHex("89504e470d0a1a0a")};
+    const auto raster=hudGet(frame,"Sec-Fetch-Site: same-origin\r\n");
+    check(raster.startsWith("HTTP/1.1 200") && raster.contains("Content-Type: image/png") &&
+          raster.contains("ETag: \"1\"") && raster.endsWith(hud.png),"serve the binary frame with a revision");
+    check(hudGet(frame,"If-None-Match: \"1\"\r\n").startsWith("HTTP/1.1 304"),"unchanged image is not retransmitted");
+    hud={};
+    check(hudGet(frame,"If-None-Match: \"1\"\r\n").startsWith("HTTP/1.1 204"),"clear overrides an old image revision");
+
     auto body=QJsonDocument(QJsonObject{{"url","https://example.com/movie.mp4?a=1"}}).toJson(QJsonDocument::Compact);
     auto reply=request(post(body,"Origin: "+origin+"\r\n"),true);
     check(reply.startsWith("HTTP/1.1 200"),"fragmented extension request");

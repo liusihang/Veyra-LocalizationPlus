@@ -22,6 +22,7 @@ import QtQuick.Layouts
 Item {
     id: root
     objectName: "policeOverlay"
+    property real pixelRatio: 1
 
     // --- 1. Geometry anchored to actual video content rect -----------------
     // Callers pass the displayed video rect in this item's coordinate space
@@ -276,6 +277,39 @@ Item {
         // higher resolution distance field for the small HUD glyphs.
         renderType: Text.QtRendering
         renderTypeQuality: Text.HighRenderTypeQuality
+    }
+
+    // Keep layout on the 1080p design grid, but paint each glyph and the
+    // panel outline at its displayed size. Canvas applies the window DPR.
+    component HudCanvas: Item {
+        id: artwork
+        signal paint(var painter)
+        readonly property real rasterScale: Math.max(1,root.hudScale)
+        readonly property real pixelRatio: root.pixelRatio
+        function requestPaint() { raster.requestPaint() }
+        Canvas {
+            id: raster
+            objectName: "policeHudRaster"
+            width: Math.ceil(artwork.width*artwork.rasterScale)
+            height: Math.ceil(artwork.height*artwork.rasterScale)
+            antialiasing: artwork.antialiasing
+            transform: Scale {
+                xScale: raster.width > 0 ? artwork.width/raster.width : 1
+                yScale: raster.height > 0 ? artwork.height/raster.height : 1
+            }
+            onPaint: {
+                if (artwork.width<=0 || artwork.height<=0) return
+                const ctx=getContext("2d")
+                ctx.reset()
+                ctx.clearRect(0,0,width,height)
+                ctx.scale(width/artwork.width,height/artwork.height)
+                artwork.paint(ctx)
+            }
+        }
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onRasterScaleChanged: requestPaint()
+        onPixelRatioChanged: requestPaint()
     }
 
     function dur(ms) { return reducedMotion ? 0 : ms }
@@ -1589,7 +1623,7 @@ Item {
                                         Layout.maximumWidth: headerRow.edgeWidth
                                         Layout.preferredHeight: 18
                                         // Crisp vector glyph drawn in Canvas (color-independent shape!)
-                                        Canvas {
+                                        HudCanvas {
                                             id: visualIcon
                                             width: 18; height: 18
                                             anchors.left: parent.left
@@ -1598,9 +1632,7 @@ Item {
                                             property color accentColor: root.visualAccent
                                             onStateKeyChanged: requestPaint()
                                             onAccentColorChanged: requestPaint()
-                                            onPaint: {
-                                                const ctx = getContext("2d")
-                                                ctx.reset()
+                                            onPaint: ctx => {
                                                 const w = width, h = height
                                                 const cx = w / 2, cy = h / 2
                                                 ctx.strokeStyle = accentColor
@@ -1800,7 +1832,7 @@ Item {
                                         }
 
                                         // Mode micro-glyph (car / foot / boat)
-                                        Canvas {
+                                        HudCanvas {
                                             objectName: "policeMobilityGlyph"
                                             Layout.preferredWidth: root.glyphColumnWidth
                                             Layout.minimumWidth: root.glyphColumnWidth
@@ -1809,9 +1841,7 @@ Item {
                                             Layout.alignment: Qt.AlignVCenter
                                             property string modeKey: mobilityBlock.presented ? (mobilityBlock.presented.mode || "car") : "car"
                                             onModeKeyChanged: requestPaint()
-                                            onPaint: {
-                                                const ctx = getContext("2d")
-                                                ctx.reset()
+                                            onPaint: ctx => {
                                                 ctx.strokeStyle = root.cInkSecondary
                                                 ctx.fillStyle = root.cInkSecondary
                                                 ctx.lineWidth = 1.35
@@ -1908,7 +1938,7 @@ Item {
                                         }
 
                                         // Crisp location pin glyph (aligns column identically with vehicle row!)
-                                        Canvas {
+                                        HudCanvas {
                                             objectName: "policeLocationGlyph"
                                             Layout.preferredWidth: root.glyphColumnWidth
                                             Layout.minimumWidth: root.glyphColumnWidth
@@ -1918,9 +1948,7 @@ Item {
                                             baselineOffset: 11
                                             property color pinInk: root.locationAccent
                                             onPinInkChanged: requestPaint()
-                                            onPaint: {
-                                                const ctx = getContext("2d")
-                                                ctx.reset()
+                                            onPaint: ctx => {
                                                 ctx.strokeStyle = pinInk
                                                 ctx.fillStyle = pinInk
                                                 ctx.lineWidth = 1.35
@@ -1982,12 +2010,11 @@ Item {
                                         objectName: "policeAppearanceHeader"
                                         width: parent.width
                                         implicitHeight: Math.max(18,metaMetrics.height,appearanceBadges.implicitHeight)
-                                        Canvas {
+                                        HudCanvas {
                                             width: 18; height: 14
                                             anchors.left: parent.left
                                             anchors.verticalCenter: parent.verticalCenter
-                                            onPaint: {
-                                                const ctx = getContext("2d"); ctx.reset()
+                                            onPaint: ctx => {
                                                 ctx.translate(2,0)
                                                 ctx.strokeStyle = root.cInkMuted; ctx.lineWidth = 1.2
                                                 ctx.lineJoin = "round"; ctx.beginPath()
@@ -2371,7 +2398,7 @@ Item {
                                 }
                             }
                         }
-                        Canvas {
+                        HudCanvas {
                             objectName: "policeStatusOutline"
                             anchors.fill: parent
                             readonly property bool dashed: root.wantedOutline
@@ -2384,11 +2411,7 @@ Item {
                             onStrokeColorChanged: requestPaint()
                             onStrokeWidthChanged: requestPaint()
                             onCornerRadiusChanged: requestPaint()
-                            onWidthChanged: requestPaint()
-                            onHeightChanged: requestPaint()
-                            onPaint: {
-                                const ctx = getContext("2d")
-                                ctx.reset()
+                            onPaint: ctx => {
                                 if (width <= 2.1 && height <= 2.1) {
                                     ctx.fillStyle = strokeColor
                                     ctx.beginPath(); ctx.arc(width/2,height/2,Math.min(width,height)/2,0,Math.PI*2); ctx.fill()
@@ -2905,7 +2928,7 @@ Item {
                             width: 16 + captionBadgeLabel.implicitWidth
                             height: Math.max(12, captionBadgeLabel.inkHeight)
 
-                            Canvas {
+                            HudCanvas {
                                 objectName: "policeCaptionSpeakerIcon"
                                 x: 0
                                 anchors.verticalCenter: parent.verticalCenter
@@ -2915,8 +2938,7 @@ Item {
                                 opacity: 0.78+0.22*plate.iconPulse
                                 onSpeakerRoleChanged: requestPaint()
                                 onInkChanged: requestPaint()
-                                onPaint: {
-                                    const ctx = getContext("2d"); ctx.reset()
+                                onPaint: ctx => {
                                     ctx.strokeStyle = ink; ctx.fillStyle = ink
                                     ctx.lineWidth = 1.2; ctx.lineCap = "round"; ctx.lineJoin = "round"
                                     if (speakerRole === "dispatcher") {

@@ -16,6 +16,7 @@ Item {
     property bool policeEnabled: true
     property string musicPosition: "right"
     property int musicSize: 1
+    property real pixelRatio: 1
     property int gameSubDisplayMode: 0
     property int gameSubSize: 1
     property string gameSubPosition: "belowOfficial"
@@ -103,6 +104,7 @@ Item {
         position: root.musicPosition
         displayMode: root.gameSubDisplayMode
         sizePreset: root.musicSize
+        pixelRatio: root.pixelRatio
         bottomInset: root.bottomInset
         topObstacle: police.statusBounds
         reducedMotion: root.reducedMotion
@@ -116,6 +118,7 @@ Item {
         caption: root.policeInputs.length ? root.policeInputs[0] : null
         captions: root.policeInputs
         status: root.policeEnabled ? root.policeStatus : null
+        pixelRatio: root.pixelRatio
         showStatus: root.policeEnabled && root.showPoliceStatus
         showCaption: root.policeEnabled && root.showPoliceCaption
         position: root.policePosition

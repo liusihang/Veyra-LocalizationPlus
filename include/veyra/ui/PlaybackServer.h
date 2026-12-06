@@ -5,6 +5,7 @@
 #include <QJsonObject>
 #include <QTcpServer>
 #include <functional>
+#include <utility>
 
 #include <memory>
 
@@ -12,6 +13,11 @@ namespace veyra::ui {
 
 enum class CaptureControlAction { Screenshot, RecordStart, RecordStop, ReplaySave };
 enum class CaptureControlResult { Accepted, Unchanged, Busy, Unavailable };
+
+struct GameSubHudFrame {
+    quint64 revision=0;
+    QByteArray png;
+};
 
 // Local HTTP endpoint the browser extension talks to.
 //
@@ -33,6 +39,7 @@ public:
     quint16 serverPort() const { return server_.serverPort(); }
 
     void setControlHandlers(ControlHandler control, StateHandler state);
+    void setGameSubHudHandler(std::function<GameSubHudFrame(int)> handler) { gameSubHud_=std::move(handler); }
     bool setControlEnabled(bool enabled);
     bool controlAvailable() const { return server_.isListening() && control_ && state_; }
     bool controlEnabled() const { return !controlToken_.isEmpty(); }
@@ -49,6 +56,7 @@ private:
     static void respond(QTcpSocket* socket, int status, const QByteArray& body, const QByteArray& origin={});
 
     PlayHandler handler_;
+    std::function<GameSubHudFrame(int)> gameSubHud_;
     QTcpServer server_;
     unsigned activeConnections_=0;
     ControlHandler control_;

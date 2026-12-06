@@ -53,6 +53,9 @@ class Bridge(QObject):
         self.calls = 0
         self.include_hud = False
         self.recorded_states = []
+        self.source_present = True
+        self.obs_enabled = False
+        self.obs_states = []
     @Property('QVariantMap', notify=captionChanged)
     def gameSubCaption(self): return self.caption
     @Property('QVariantMap', notify=recordingChanged)
@@ -64,7 +67,7 @@ class Bridge(QObject):
     @Property('QVariantMap', notify=captionChanged)
     def gameSubPolice(self): return dict(status={}, timeSeconds=0.)
     @Property(bool, notify=snapshotChanged)
-    def hasSource(self): return True
+    def hasSource(self): return self.source_present
     @Property(bool, notify=captionChanged)
     def gameSubEnabled(self): return self.enabled
     @gameSubEnabled.setter
@@ -75,8 +78,10 @@ class Bridge(QObject):
     def gameSubHudSource(self): return self.hud_source
     @Property(int, constant=True)
     def gameSubDisplayMode(self): return 0
-    @Property('QVariantMap', constant=True)
-    def preferences(self): return dict(gameSubSize=1, gameSubPosition=0)
+    @Property('QVariantMap', notify=preferencesChanged)
+    def preferences(self): return dict(gameSubSize=1, gameSubPosition=0, gameSubObsHud=self.obs_enabled)
+    @Slot('QVariantMap')
+    def updateGameSubObsHud(self, state): self.obs_states.append(state)
     @Property(int, constant=True)
     def subtitleBottomInset(self): return 0
     @Property(bool, constant=True)

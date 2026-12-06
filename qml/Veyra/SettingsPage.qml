@@ -1059,6 +1059,29 @@ VPage {
                             }
                         }
                     }
+                    VEyebrow { text: qsTr("OBS"); Layout.topMargin: 4 }
+                    VGroup {
+                        VRow {
+                            label: qsTr("OBS 独立 HUD")
+                            hint: veyra.gameSubObsHudUrl
+                                ? qsTr("把字幕、歌词和警频 HUD 作为透明浏览器源添加到 OBS。")
+                                : qsTr("本机 OBS HUD 地址不可用。")
+                            VSwitch {
+                                objectName: "set-gamesub-obs-hud"
+                                enabled: !!veyra.gameSubObsHudUrl
+                                checked: veyra.preferences.gameSubObsHud === true
+                                onToggled: checked => veyra.setPreference("gameSubObsHud", checked)
+                            }
+                        }
+                        VRow {
+                            visible: veyra.preferences.gameSubObsHud === true && !!veyra.gameSubObsHudUrl
+                            label: qsTr("浏览器源地址")
+                            value: veyra.gameSubObsHudUrl || ""
+                            hintBelow: true
+                            hint: qsTr("1. 点击「复制地址」。\n2. 在同一台电脑的 OBS 中，选择「来源 → ＋ → 浏览器」，把地址粘贴到「URL」。\n3. 将浏览器源放在视频源上方。源尺寸可设为 1920×1080、2560×1440 或 3840×2160。")
+                            VButton { text: qsTr("复制地址"); ghost: true; onClicked: veyra.copyGameSubObsHudUrl() }
+                        }
+                    }
                     VEyebrow { text: qsTr("独立更新"); Layout.topMargin: 4 }
                     VGroup {
                         visible: veyra.gameSubUpdates.available

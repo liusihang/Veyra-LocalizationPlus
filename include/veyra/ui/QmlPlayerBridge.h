@@ -213,6 +213,7 @@ class QmlPlayerBridge : public QObject {
     Q_PROPERTY(QVariantMap gameSubMusic READ gameSubMusic NOTIFY gameSubChanged)
     Q_PROPERTY(QVariantMap gameSubPolice READ gameSubPolice NOTIFY gameSubChanged)
     Q_PROPERTY(QUrl gameSubHudSource READ gameSubHudSource NOTIFY gameSubChanged)
+    Q_PROPERTY(QString gameSubObsHudUrl READ gameSubObsHudUrl NOTIFY localCaptureControlChanged)
     Q_PROPERTY(int gameSubOffsetMs READ gameSubOffsetMs WRITE setGameSubOffsetMs NOTIFY preferencesChanged)
     Q_PROPERTY(int gameSubDisplayMode READ gameSubDisplayMode WRITE setGameSubDisplayMode NOTIFY preferencesChanged)
     Q_PROPERTY(int gameSubNpcMode READ gameSubNpcMode WRITE setGameSubNpcMode NOTIFY preferencesChanged)
@@ -1525,6 +1526,9 @@ public:
     bool recording() const;
     QVariantMap recordingState() const;
     Q_INVOKABLE void updateRecordingHud(const QVariantMap& state);
+    Q_INVOKABLE void updateGameSubObsHud(const QVariantMap& state);
+    Q_INVOKABLE void copyGameSubObsHudUrl();
+    QString gameSubObsHudUrl() const;
     QString recordingDirectory() const;
     int recordingBitrateMbps() const;
     int recordingFpsLimit() const;

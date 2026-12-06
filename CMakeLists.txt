@@ -1507,6 +1507,7 @@ if(VEYRA_BUILD_QML_UI AND Qt6_FOUND)
     src/ui/bridge/Chain.cpp
     src/ui/bridge/Recording.cpp
     src/ui/RecordingHudRenderer.cpp
+    src/ui/GameSubObsOutput.cpp
     src/ui/bridge/VirtualCamera.cpp
     src/ui/bridge/View.cpp
     # Custom (Chrome bridge): local HTTP endpoint the browser extension posts to.
