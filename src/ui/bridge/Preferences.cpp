@@ -181,6 +181,8 @@ QString QmlPlayerBridge::gpuPriorityStatus() const {
     if(status.state==gfx::GpuPriorityState::Pending)return tr("创建显卡会话后生效");
     if(status.state==gfx::GpuPriorityState::Unavailable)return tr("系统不支持调整 GPU 优先级");
     if(status.state==gfx::GpuPriorityState::Rejected)return tr("系统未接受设置，当前：%1").arg(status.actual<0?tr("未知"):name(status.actual));
+    if(status.capped&&impl_->gameSubGpuPriorityCap)
+        return tr("已生效：%1（游戏字幕显示保护）").arg(name(status.actual));
     if(status.capped)return tr("已生效：%1（抖音直播伴侣运行中，暂不使用实时）").arg(name(status.actual));
     return tr("已生效：%1").arg(name(status.actual));
 }
@@ -470,6 +472,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
     }
     veyra::log::info("ui-prefs", std::format("{}={}", key.toStdString(), stored.toString().toStdString()));
     applyPreference(key);
+    updateGameSubGpuPriorityCap();
     emit preferencesChanged();
     return true;
 }
@@ -765,6 +768,26 @@ bool QmlPlayerBridge::rivaTunerRunning() const { return gfx::rivaTunerRunning();
 bool QmlPlayerBridge::presentationOverlayRunning() const {
     return gfx::rivaTunerRunning() || gfx::nvidiaOverlayRunning() || gfx::gamePPRunning() || gfx::douyinLiveCompanionRunning();
 }
+void QmlPlayerBridge::applyCoRunningCap() {
+    const bool capped = impl_->liveCompanionCap || impl_->gameSubGpuPriorityCap;
+    gfx::setGpuPriorityCap(capped ? gfx::GpuPriority::High : gfx::GpuPriority::Realtime);
+}
+
+void QmlPlayerBridge::updateGameSubGpuPriorityCap() {
+    auto& i = *impl_;
+    const auto& s = i.snapshot;
+    const bool playing = gameSubPlaybackAllowed(s.running, s.image, s.failed, i.openingSource,
+                                                s.transport == engine::TransportState::Playing);
+    const bool automatic = i.prefString("gpuPriority").isEmpty();
+    const bool protect = gameSubProtectGpuPriority(automatic, gameSubEnabled(), playing,
+        i.prefInt("gameSubRadioEnabled",1)!=0, i.prefInt("gameSubNpcEnabled",1)!=0,
+        i.prefInt("gameSubLyricsEnabled",1)!=0, i.prefInt("gameSubPoliceEnabled",1)!=0);
+    if (protect == i.gameSubGpuPriorityCap) return;
+    i.gameSubGpuPriorityCap = protect;
+    applyCoRunningCap();
+    veyra::log::info("gpu-priority",std::format("GameSub display automatic cap={}",protect?"High":"none"));
+}
+
 // The field hangs with 抖音直播伴侣 (2026-10-15) came with this process at Realtime GPU
 // priority. OBS itself never asks for Realtime when hardware-accelerated GPU scheduling
 // is on (High instead, libobs-d3d11 set_priority); the same class is used here while
@@ -775,7 +798,7 @@ void QmlPlayerBridge::updateLiveCompanionCompat() {
                          && gfx::douyinLiveCompanionRunning();
     if (running == impl_->liveCompanionCap) return;
     impl_->liveCompanionCap = running;
-    gfx::setGpuPriorityCap(running ? gfx::GpuPriority::High : gfx::GpuPriority::Realtime);
+    applyCoRunningCap();
     const auto status = gfx::gpuPriorityStatus();
     veyra::log::warn("overlay-hooks", std::format("Douyin live companion {}: GPU priority cap={} requested={} actual={}",
         running ? "running" : "gone", running ? "high" : "none", int(status.requested), status.actual));
