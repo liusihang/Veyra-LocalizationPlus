@@ -1086,7 +1086,7 @@ Window {
     }
     function toggleNpcMode() {
         veyra.gameSubNpcMode = veyra.gameSubNpcMode === 1 ? 0 : 1
-        toast.show(qsTr("路人字幕匹配") + " · " + (veyra.gameSubNpcMode === 1 ? qsTr("标准补全") : qsTr("低误报")), false)
+        toast.show(qsTr("路人字幕匹配") + " · " + (veyra.gameSubNpcMode === 1 ? qsTr("标准") : qsTr("低误报")), false)
     }
     // Rebindable (设置 → 快捷键); the hold-to-compare key is handled by the bridge's
     // application event filter because it needs the key release too.
@@ -1476,6 +1476,7 @@ Window {
     }
     Component.onCompleted: {
         if (veyra.updates.officialUpdatesEnabled !== false) veyra.updates.startAutomaticCheck()
+        veyra.gameSubUpdates.automaticCheck()
         applyStartupSize()
         // Open on the configured page: the user's saved preference, or the
         // override a test passes on the command line.
