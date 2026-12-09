@@ -257,6 +257,7 @@ Window {
 
     readonly property var gameSubHudConfig: veyra.gameSubHudConfig ?? null
     readonly property var gameSubHudState: ({
+        uiLocale: veyra.uiLanguage || "zh-CN",
         customLayout: Number(veyra.preferences.gameSubCustomHudEnabled ?? 0) === 1 && root.gameSubHudConfig?.version === 1
             ? root.gameSubHudConfig : null,
         active: veyra.gameSubEnabled,

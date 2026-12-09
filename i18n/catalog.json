@@ -1331,6 +1331,132 @@
    "tr": "%1 öğe"
   },
   {
+   "zh": "%1不可用",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1無法支援",
+   "en": "%1 unavailable",
+   "ja": "%1は対応不可",
+   "ko": "%1 지원 불가",
+   "es": "%1 no disponible",
+   "fr": "%1 indisponible",
+   "de": "%1 nicht verfügbar",
+   "pt-BR": "%1 indisponível",
+   "ru": "%1 недоступен",
+   "tr": "%1 müsait değil"
+  },
+  {
+   "zh": "%1分钟前",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1分鐘前",
+   "en": "%1 min ago",
+   "ja": "%1分前",
+   "ko": "%1분 전",
+   "es": "Hace %1 min",
+   "fr": "Il y a %1 min",
+   "de": "Vor %1 Min.",
+   "pt-BR": "Há %1 min",
+   "ru": "%1 мин. назад",
+   "tr": "%1 dk önce"
+  },
+  {
+   "zh": "%1在途",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1在途中",
+   "en": "%1 en route",
+   "ja": "%1が移動中",
+   "ko": "%1 이동 중",
+   "es": "%1 en camino",
+   "fr": "%1 en route",
+   "de": "%1 unterwegs",
+   "pt-BR": "%1 a caminho",
+   "ru": "%1 в пути",
+   "tr": "%1 yolda"
+  },
+  {
+   "zh": "%1已到场",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1已到場",
+   "en": "%1 on scene",
+   "ja": "%1が現場に到着",
+   "ko": "%1 현장 도착",
+   "es": "%1 en el lugar",
+   "fr": "%1 sur place",
+   "de": "%1 vor Ort",
+   "pt-BR": "%1 no local",
+   "ru": "%1 на месте",
+   "tr": "%1 olay yerinde"
+  },
+  {
+   "zh": "%1已撤离",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1已撤離",
+   "en": "%1 withdrawn",
+   "ja": "%1は撤収済み",
+   "ko": "%1 철수 완료",
+   "es": "%1 se ha retirado",
+   "fr": "%1 s’est retiré",
+   "de": "%1 abgezogen",
+   "pt-BR": "%1 se retirou",
+   "ru": "%1 покинул место",
+   "tr": "%1 çekildi"
+  },
+  {
+   "zh": "%1撤离中",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1撤離中",
+   "en": "%1 withdrawing",
+   "ja": "%1が撤収中",
+   "ko": "%1 철수 중",
+   "es": "%1 se está retirando",
+   "fr": "Retrait de : %1",
+   "de": "%1 zieht sich zurück",
+   "pt-BR": "%1 em retirada",
+   "ru": "%1 покидает место",
+   "tr": "%1 çekiliyor"
+  },
+  {
+   "zh": "%1秒前",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1秒前",
+   "en": "%1 s ago",
+   "ja": "%1秒前",
+   "ko": "%1초 전",
+   "es": "Hace %1 s",
+   "fr": "Il y a %1 s",
+   "de": "Vor %1 Sek.",
+   "pt-BR": "Há %1 s",
+   "ru": "%1 сек. назад",
+   "tr": "%1 sn önce"
+  },
+  {
+   "zh": "%1返航中",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1返航中",
+   "en": "%1 returning to base",
+   "ja": "%1が帰投中",
+   "ko": "%1 복귀 중",
+   "es": "%1 vuelve a la base",
+   "fr": "%1 revient à la base",
+   "de": "%1 kehrt zur Basis zurück",
+   "pt-BR": "%1 voltando à base",
+   "ru": "%1 возвращается на базу",
+   "tr": "%1 üsse dönüyor"
+  },
+  {
+   "zh": "%1部署中",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1部署中",
+   "en": "%1 deploying",
+   "ja": "%1を配置中",
+   "ko": "%1 배치 중",
+   "es": "%1 desplegándose",
+   "fr": "Déploiement de : %1",
+   "de": "%1 wird eingesetzt",
+   "pt-BR": "%1 em mobilização",
+   "ru": "%1 разворачивается",
+   "tr": "%1 konuşlanıyor"
+  },
+  {
    "zh": "%1，主键 %2，备用键 %3",
    "src": "qml/BindingRow.qml",
    "zh-TW": "%1，主按鍵 %2，備用按鍵 %3",
@@ -1343,6 +1469,20 @@
    "pt-BR": "%1, tecla principal %2, alternativa %3",
    "ru": "%1, основная клавиша %2, дополнительная %3",
    "tr": "%1, birincil %2, alternatif %3"
+  },
+  {
+   "zh": "%1，染料包墨迹",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "%1，染料包墨跡",
+   "en": "%1, dye pack stains",
+   "ja": "%1、染料パックの跡",
+   "ko": "%1, 염료팩 자국",
+   "es": "%1, manchas del paquete de tinta",
+   "fr": "%1, traces de liasse piégée",
+   "de": "%1, Farbspuren vom Farbpaket",
+   "pt-BR": "%1, manchas do pacote de tinta",
+   "ru": "%1, следы красящего пакета",
+   "tr": "%1, boya paketi izi"
   },
   {
    "zh": "%1：无法加载，%2",
@@ -10123,6 +10263,20 @@
    "tr": "Yukarı taşı"
   },
   {
+   "zh": "上装",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "上衣",
+   "en": "Top",
+   "ja": "上着",
+   "ko": "상의",
+   "es": "Prenda superior",
+   "fr": "Haut",
+   "de": "Oberteil",
+   "pt-BR": "Parte de cima",
+   "ru": "Верх",
+   "tr": "Üst"
+  },
+  {
    "zh": "上部",
    "src": "qml/SettingsPage.qml",
    "zh-TW": "上部",
@@ -10331,6 +10485,20 @@
    "pt-BR": "Mover para baixo",
    "ru": "Вниз",
    "tr": "Aşağı taşı"
+  },
+  {
+   "zh": "下装",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "下身衣物",
+   "en": "Bottoms",
+   "ja": "下衣",
+   "ko": "하의",
+   "es": "Prenda inferior",
+   "fr": "Bas",
+   "de": "Beinbekleidung",
+   "pt-BR": "Parte de baixo",
+   "ru": "Низ",
+   "tr": "Alt"
   },
   {
    "zh": "下载 %1 MB/s",
@@ -14239,6 +14407,34 @@
    "tr": "Sinyal"
   },
   {
+   "zh": "信号丢失（旧通报）",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "訊號遺失（舊通報）",
+   "en": "Signal lost (old report)",
+   "ja": "信号途絶（以前の報告）",
+   "ko": "신호 끊김 (이전 보고)",
+   "es": "Señal perdida (aviso anterior)",
+   "fr": "Signal perdu (ancien signalement)",
+   "de": "Signal verloren (ältere Meldung)",
+   "pt-BR": "Sinal perdido (aviso anterior)",
+   "ru": "Сигнал потерян (предыдущее сообщение)",
+   "tr": "Sinyal kayıp (eski bildirim)"
+  },
+  {
+   "zh": "信号恢复（旧通报）",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "訊號恢復（舊通報）",
+   "en": "Signal restored (old report)",
+   "ja": "信号復旧（以前の報告）",
+   "ko": "신호 복구 (이전 보고)",
+   "es": "Señal recuperada (aviso anterior)",
+   "fr": "Signal rétabli (ancien signalement)",
+   "de": "Signal wieder da (ältere Meldung)",
+   "pt-BR": "Sinal restabelecido (aviso anterior)",
+   "ru": "Сигнал восстановлен (предыдущее сообщение)",
+   "tr": "Sinyal geri geldi (eski bildirim)"
+  },
+  {
    "zh": "修复",
    "src": "qml/NvidiaVrrProfileRow.qml",
    "zh-TW": "修復",
@@ -15119,6 +15315,20 @@
    "pt-BR": "Foco global de iluminação",
    "ru": "Глобальный фокус света кадра",
    "tr": "Genel Kare Işık Odağı"
+  },
+  {
+   "zh": "全身",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "全身",
+   "en": "Full outfit",
+   "ja": "全身",
+   "ko": "전신",
+   "es": "Conjunto completo",
+   "fr": "Tenue complète",
+   "de": "Gesamte Kleidung",
+   "pt-BR": "Traje completo",
+   "ru": "Весь комплект",
+   "tr": "Tüm kıyafet"
   },
   {
    "zh": "全部归零",
@@ -16060,6 +16270,20 @@
    "tr": "Ek parçayı yaz"
   },
   {
+   "zh": "军方",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "軍方",
+   "en": "Military",
+   "ja": "軍",
+   "ko": "군",
+   "es": "Fuerzas armadas",
+   "fr": "Armée",
+   "de": "Militär",
+   "pt-BR": "Forças armadas",
+   "ru": "Военные",
+   "tr": "Ordu"
+  },
+  {
    "zh": "决定去除重复帧的方式：稳定 30 帧用固定 60→30，会掉帧用智能兼容，60 帧关闭，不确定用自动识别",
    "src": "qml/AutoTuneDialog.qml",
    "zh-TW": "決定去除重複幀的方式：穩定 30 幀用固定 60→30，會掉幀用智能相容，60 幀關閉，不確定用自動識別",
@@ -16942,6 +17166,20 @@
    "tr": "Ön ayarları listele"
   },
   {
+   "zh": "刚刚",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "剛剛",
+   "en": "Just now",
+   "ja": "たった今",
+   "ko": "방금",
+   "es": "Ahora mismo",
+   "fr": "À l’instant",
+   "de": "Gerade eben",
+   "pt-BR": "Agora mesmo",
+   "ru": "Только что",
+   "tr": "Az önce"
+  },
+  {
    "zh": "创建字体附件",
    "src": "src/engine/ExportStreams.cpp",
    "zh-TW": "建立字型附件",
@@ -17780,6 +18018,34 @@
    "pt-BR": "Expansão da área",
    "ru": "Расширение области",
    "tr": "Alan genişletme"
+  },
+  {
+   "zh": "区域警戒 · 特征已知",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "區域警戒 · 特徵已知",
+   "en": "Area alert · Description known",
+   "ja": "エリア警戒・特徴判明",
+   "ko": "지역 경계 · 인상착의 확보",
+   "es": "Alerta de zona · Descripción conocida",
+   "fr": "Alerte de zone · Signalement connu",
+   "de": "Gebietsalarm · Merkmale bekannt",
+   "pt-BR": "Alerta na área · Descrição conhecida",
+   "ru": "Тревога в районе · Приметы известны",
+   "tr": "Bölge alarmı · Eşkal biliniyor"
+  },
+  {
+   "zh": "区域警戒 · 特征未知",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "區域警戒 · 特徵未知",
+   "en": "Area alert · Description unknown",
+   "ja": "エリア警戒・特徴不明",
+   "ko": "지역 경계 · 인상착의 미확인",
+   "es": "Alerta de zona · Descripción desconocida",
+   "fr": "Alerte de zone · Signalement inconnu",
+   "de": "Gebietsalarm · Merkmale unbekannt",
+   "pt-BR": "Alerta na área · Descrição desconhecida",
+   "ru": "Тревога в районе · Приметы неизвестны",
+   "tr": "Bölge alarmı · Eşkal bilinmiyor"
   },
   {
    "zh": "区域高度",
@@ -19966,6 +20232,20 @@
    "tr": "Kullanılabilir"
   },
   {
+   "zh": "可能持械",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "可能持械",
+   "en": "Possibly armed",
+   "ja": "武装の可能性",
+   "ko": "무장 의심",
+   "es": "Posiblemente armado",
+   "fr": "Peut-être armé",
+   "de": "Vermutlich bewaffnet",
+   "pt-BR": "Possivelmente armado",
+   "ru": "Возможно, вооружён",
+   "tr": "Silahlı olabilir"
+  },
+  {
    "zh": "可自动识别中心准星，也可在指定区域内识别。",
    "src": "qml/HudProtectControl.qml",
    "zh-TW": "可自動辨識中央準星，也可在指定區域內辨識。",
@@ -20230,6 +20510,20 @@
    "pt-BR": "Clique direito para adicionar · Arraste na linha para inserir · Afaste ou solte com Alt para desconectar · Arraste/clique nos pontos · Botão do meio ou Ctrl+esq. para mover · Ou ative Mover / Alt+setas · Roda para zoom",
    "ru": "ПКМ для добавления · Перетащить на линию для вставки · Отвести или отпустить с Alt для разрыва · Порты — перетащить/клик · СКМ или Ctrl+ЛКМ для панорамирования · Или режим «Панорамирование» / Alt+стрелки · Колесо — масштаб",
    "tr": "Boş alana sağ tıklayarak ekleyin · Çizgiye sürükleyip ekleyin · Uzaklaştırarak veya Alt ile bırakarak ayırın · Bağlantı noktalarını sürükleyin/tıklayın · Orta tuş veya Ctrl+sol sürükleme ile kaydırın · Veya Kaydır modu / Alt+ok tuşları · Tekerlek ile yakınlaştırın"
+  },
+  {
+   "zh": "各单位撤回",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "各單位撤回",
+   "en": "All units stand down",
+   "ja": "全隊撤収",
+   "ko": "전 병력 철수",
+   "es": "Retirada de todas las unidades",
+   "fr": "Retrait de toutes les unités",
+   "de": "Rückzug aller Einheiten",
+   "pt-BR": "Retirada de todas as unidades",
+   "ru": "Всем подразделениям отойти",
+   "tr": "Tüm birimler çekilsin"
   },
   {
    "zh": "合并后无法添加补帧节点",
@@ -21198,6 +21492,20 @@
    "tr": "Sabit sıra: süper çözünürlük → NR → koruma → HDR → kare üretimi"
   },
   {
+   "zh": "国安局",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "國安局",
+   "en": "NOOSE",
+   "ja": "NOOSE",
+   "ko": "NOOSE",
+   "es": "NOOSE",
+   "fr": "NOOSE",
+   "de": "NOOSE",
+   "pt-BR": "NOOSE",
+   "ru": "NOOSE",
+   "tr": "NOOSE"
+  },
+  {
    "zh": "图像尺寸超出单张GPU纹理能力，需要分块处理",
    "src": "src/engine/EngineController.cpp",
    "zh-TW": "圖像尺寸超出單張GPU紋理能力，需要分塊處理",
@@ -21994,6 +22302,20 @@
    "pt-BR": "Intensidade de resposta do bloco",
    "ru": "Сила отклика блока",
    "tr": "Blok Tepki Gücü"
+  },
+  {
+   "zh": "坦克",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "坦克",
+   "en": "Tank",
+   "ja": "戦車",
+   "ko": "전차",
+   "es": "Tanque",
+   "fr": "Char",
+   "de": "Panzer",
+   "pt-BR": "Tanque",
+   "ru": "Танк",
+   "tr": "Tank"
   },
   {
    "zh": "垂直位置",
@@ -22934,6 +23256,20 @@
    "tr": "Harici altyazı yüklenemedi: %1 · %2"
   },
   {
+   "zh": "多名嫌犯",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "多名嫌犯",
+   "en": "Multiple suspects",
+   "ja": "容疑者複数",
+   "ko": "다수 용의자",
+   "es": "Varios sospechosos",
+   "fr": "Plusieurs suspects",
+   "de": "Mehrere Verdächtige",
+   "pt-BR": "Vários suspeitos",
+   "ru": "Несколько подозреваемых",
+   "tr": "Birden fazla şüpheli"
+  },
+  {
    "zh": "多尺度纹理贯通",
    "src": "qml/NrLayerEditor.qml",
    "zh-TW": "多尺度紋理貫通",
@@ -23200,6 +23536,20 @@
    "tr": "Geniş ton yeniden inşası"
   },
   {
+   "zh": "失去目视",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "失去目視",
+   "en": "Visual lost",
+   "ja": "目視喪失",
+   "ko": "시야 상실",
+   "es": "Contacto visual perdido",
+   "fr": "Contact visuel perdu",
+   "de": "Sichtkontakt verloren",
+   "pt-BR": "Contato visual perdido",
+   "ru": "Визуальный контакт потерян",
+   "tr": "Görsel temas kaybedildi"
+  },
+  {
    "zh": "失败 · 点击重试",
    "src": "qml/ExportPage.qml",
    "zh-TW": "失敗 · 點擊重試",
@@ -23212,6 +23562,20 @@
    "pt-BR": "Falhou · clique para tentar de novo",
    "ru": "Ошибка · щёлкните, чтобы повторить",
    "tr": "Başarısız · yeniden denemek için tıklayın"
+  },
+  {
+   "zh": "头部",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "頭部",
+   "en": "Headwear",
+   "ja": "頭部",
+   "ko": "머리",
+   "es": "Accesorio de cabeza",
+   "fr": "Couvre-chef",
+   "de": "Kopfbedeckung",
+   "pt-BR": "Acessório de cabeça",
+   "ru": "Головной убор",
+   "tr": "Başlık"
   },
   {
    "zh": "如何选择采集格式？",
@@ -23338,6 +23702,76 @@
    "pt-BR": "Arquivos de mídia (*.mp4 *.mkv *.mov *.avi *.webm *.ts *.m2ts *.strm *.jpg *.jpeg *.png *.bmp *.webp);;Todos os arquivos (*)",
    "ru": "Медиафайлы (*.mp4 *.mkv *.mov *.avi *.webm *.ts *.m2ts *.strm *.jpg *.jpeg *.png *.bmp *.webp);;Все файлы (*)",
    "tr": "Medya Dosyaları (*.mp4 *.mkv *.mov *.avi *.webm *.ts *.m2ts *.strm *.jpg *.jpeg *.png *.bmp *.webp);;Tüm Dosyalar (*)"
+  },
+  {
+   "zh": "嫌犯",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "嫌犯",
+   "en": "Suspect",
+   "ja": "容疑者",
+   "ko": "용의자",
+   "es": "Sospechoso",
+   "fr": "Suspect",
+   "de": "Verdächtiger",
+   "pt-BR": "Suspeito",
+   "ru": "Подозреваемый",
+   "tr": "Şüpheli"
+  },
+  {
+   "zh": "嫌犯 A",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "嫌犯 A",
+   "en": "Suspect A",
+   "ja": "容疑者 A",
+   "ko": "용의자 A",
+   "es": "Sospechoso A",
+   "fr": "Suspect A",
+   "de": "Verdächtiger A",
+   "pt-BR": "Suspeito A",
+   "ru": "Подозреваемый A",
+   "tr": "Şüpheli A"
+  },
+  {
+   "zh": "嫌犯 B",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "嫌犯 B",
+   "en": "Suspect B",
+   "ja": "容疑者 B",
+   "ko": "용의자 B",
+   "es": "Sospechoso B",
+   "fr": "Suspect B",
+   "de": "Verdächtiger B",
+   "pt-BR": "Suspeito B",
+   "ru": "Подозреваемый B",
+   "tr": "Şüpheli B"
+  },
+  {
+   "zh": "嫌犯分头行动",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "嫌犯分頭行動",
+   "en": "Suspects split up",
+   "ja": "容疑者が別行動",
+   "ko": "용의자 분산 이동",
+   "es": "Los sospechosos se separaron",
+   "fr": "Suspects séparés",
+   "de": "Verdächtige haben sich getrennt",
+   "pt-BR": "Suspeitos se separaram",
+   "ru": "Подозреваемые разделились",
+   "tr": "Şüpheliler ayrıldı"
+  },
+  {
+   "zh": "嫌疑人",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "嫌疑人",
+   "en": "Suspect",
+   "ja": "容疑者",
+   "ko": "용의자",
+   "es": "Sospechoso",
+   "fr": "Suspect",
+   "de": "Verdächtiger",
+   "pt-BR": "Suspeito",
+   "ru": "Подозреваемый",
+   "tr": "Şüpheli"
   },
   {
    "zh": "字体",
@@ -26406,6 +26840,34 @@
    "tr": "Sol omuz düğmesi"
   },
   {
+   "zh": "已下达搜索指令",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "已下達搜索指令",
+   "en": "Search ordered",
+   "ja": "捜索指示済み",
+   "ko": "수색 지시",
+   "es": "Búsqueda ordenada",
+   "fr": "Recherche ordonnée",
+   "de": "Suche angeordnet",
+   "pt-BR": "Busca ordenada",
+   "ru": "Приказано начать поиск",
+   "tr": "Arama emri verildi"
+  },
+  {
+   "zh": "已下达撤回指令",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "已下達撤回指令",
+   "en": "Stand down ordered",
+   "ja": "撤収指示済み",
+   "ko": "철수 지시",
+   "es": "Retirada ordenada",
+   "fr": "Retrait ordonné",
+   "de": "Rückzug angeordnet",
+   "pt-BR": "Retirada ordenada",
+   "ru": "Приказано отойти",
+   "tr": "Geri çekilme emri verildi"
+  },
+  {
    "zh": "已从上次位置 %1 继续",
    "src": "src/ui/QmlPlayerBridge.cpp",
    "zh-TW": "已從上次位置 %1 繼續",
@@ -28238,6 +28700,34 @@
    "pt-BR": "Assinado, mas nenhuma consola foi encontrada sob esta conta. Entre no console com a mesma conta e habilite recursos remotos em Configurações → Dispositivos e conexões → Recursos remotos.",
    "ru": "Зарегистрировано, но консоли под этим аккаунтом не нашлось. Войдите в консоль с той же учетной записью и включите удаленные функции в разделе Настройки → Устройства и соединения → Удаленные функции.",
    "tr": "Oturum açıldı ama bu hesapta konsol bulunamadı. Konsolda aynı hesapla oturum açın ve Ayarlar → Cihazlar ve bağlantılar → Uzak özellikler altında uzak özellikleri etkinleştirin."
+  },
+  {
+   "zh": "已知位置",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "已知位置",
+   "en": "Known location",
+   "ja": "判明地点",
+   "ko": "확인 위치",
+   "es": "Ubicación conocida",
+   "fr": "Position connue",
+   "de": "Bekannter Ort",
+   "pt-BR": "Local conhecido",
+   "ru": "Известное место",
+   "tr": "Bilinen konum"
+  },
+  {
+   "zh": "已知外貌",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "已知外貌",
+   "en": "Description known",
+   "ja": "特徴判明",
+   "ko": "인상착의 확인",
+   "es": "Descripción conocida",
+   "fr": "Signalement connu",
+   "de": "Beschreibung bekannt",
+   "pt-BR": "Descrição conhecida",
+   "ru": "Приметы известны",
+   "tr": "Eşkal biliniyor"
   },
   {
    "zh": "已结束 PS5 手柄控制：PS5 同一时间只允许一个远程游玩连接",
@@ -31866,6 +32356,20 @@
    "tr": "En çok tepkiselliği önemsiyorsanız ben **1440p60 NV12 yakalayıp büyütürdüm**. Düşük bütçeyle HDR görünümü için SDR yakalamadan sonra **RTX Video HDR** deneyin. Yerel 4K60 HDR yakalama için PCIe kartlara bakardım."
   },
   {
+   "zh": "徒步",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "徒步",
+   "en": "On foot",
+   "ja": "徒歩",
+   "ko": "도보",
+   "es": "A pie",
+   "fr": "À pied",
+   "de": "Zu Fuß",
+   "pt-BR": "A pé",
+   "ru": "Пешком",
+   "tr": "Yaya"
+  },
+  {
    "zh": "微信扫码",
    "src": "qml/SponsorPanel.qml",
    "zh-TW": "微信掃碼",
@@ -32634,6 +33138,20 @@
    "pt-BR": "Combate",
    "ru": "Бой",
    "tr": "Çatışma"
+  },
+  {
+   "zh": "战术单位",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "戰術單位",
+   "en": "Tactical unit",
+   "ja": "戦術部隊",
+   "ko": "전술 병력",
+   "es": "Unidad táctica",
+   "fr": "Unité tactique",
+   "de": "Taktische Einheit",
+   "pt-BR": "Unidade tática",
+   "ru": "Тактическая группа",
+   "tr": "Taktik birim"
   },
   {
    "zh": "截图",
@@ -34723,6 +35241,20 @@
    "tr": "Sırala"
   },
   {
+   "zh": "接到报案",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "接獲報案",
+   "en": "Report received",
+   "ja": "通報受理",
+   "ko": "신고 접수",
+   "es": "Aviso recibido",
+   "fr": "Signalement reçu",
+   "de": "Meldung erhalten",
+   "pt-BR": "Ocorrência recebida",
+   "ru": "Сообщение получено",
+   "tr": "İhbar alındı"
+  },
+  {
    "zh": "接口地址",
    "src": "qml/LiveTranslationDialog.qml",
    "zh-TW": "介面位址",
@@ -35311,6 +35843,20 @@
    "tr": "Geçersiz ekleme noktası"
   },
   {
+   "zh": "搜寻中",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "搜尋中",
+   "en": "Searching",
+   "ja": "捜索中",
+   "ko": "수색 중",
+   "es": "En búsqueda",
+   "fr": "Recherche en cours",
+   "de": "Suche läuft",
+   "pt-BR": "Busca em andamento",
+   "ru": "Идёт поиск",
+   "tr": "Aranıyor"
+  },
+  {
    "zh": "搜索列表中的文件名…",
    "src": "qml/PlaylistWindow.qml",
    "zh-TW": "搜尋清單中的檔案名稱…",
@@ -35337,6 +35883,20 @@
    "pt-BR": "A pesquisa terminou; não foi encontrado PS5. Certifique-se de que está na mesma LAN ou digite o IP à mão.",
    "ru": "Поиск завершен; PS5 не найден. Убедитесь, что он находится в той же локальной сети или введите IP вручную.",
    "tr": "Arama tamamlandı; PS5 bulunamadı. Aynı yerel ağda olduğundan emin olun ya da IP'yi elle girin."
+  },
+  {
+   "zh": "搜索通报",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "搜索通報",
+   "en": "Search update",
+   "ja": "捜索状況",
+   "ko": "수색 상황",
+   "es": "Estado de búsqueda",
+   "fr": "Point sur la recherche",
+   "de": "Suchstatus",
+   "pt-BR": "Estado da busca",
+   "ru": "Ход поиска",
+   "tr": "Arama durumu"
   },
   {
    "zh": "搜索，例如：1920 60 NV12",
@@ -35505,6 +36065,20 @@
    "pt-BR": "Podcast:",
    "ru": "Подкаст:",
    "tr": "Podcast:"
+  },
+  {
+   "zh": "播客：",
+   "src": "qml/overlay/GameSubCaption.qml",
+   "zh-TW": "Podcast：",
+   "en": "Podcast: ",
+   "ja": "ポッドキャスト：",
+   "ko": "팟캐스트: ",
+   "es": "Pódcast: ",
+   "fr": "Podcast : ",
+   "de": "Podcast: ",
+   "pt-BR": "Podcast: ",
+   "ru": "Подкаст: ",
+   "tr": "Podcast: "
   },
   {
    "zh": "播报字幕语言",
@@ -35925,6 +36499,20 @@
    "pt-BR": "Traduz vídeos locais e telas de consoles na placa de captura ao vivo sem trocar de janela",
    "ru": "Живой перевод локального видео и экрана консоли с карты захвата без переключения окон",
    "tr": "Pencere değiştirmeden yerel videoları ve yakalama kartı konsol ekranlarını canlı çevirir"
+  },
+  {
+   "zh": "支援",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "支援",
+   "en": "Backup",
+   "ja": "応援",
+   "ko": "지원",
+   "es": "Refuerzos",
+   "fr": "Renforts",
+   "de": "Verstärkung",
+   "pt-BR": "Reforço",
+   "ru": "Подкрепление",
+   "tr": "Destek"
   },
   {
    "zh": "收 ",
@@ -39595,6 +40183,20 @@
    "tr": "Dışa aktarmayı duraklat"
   },
   {
+   "zh": "暂定",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "暫定",
+   "en": "Tentative",
+   "ja": "暫定",
+   "ko": "미확정",
+   "es": "Provisional",
+   "fr": "Provisoire",
+   "de": "Vorläufig",
+   "pt-BR": "Provisório",
+   "ru": "Предварительно",
+   "tr": "Geçici"
+  },
+  {
    "zh": "暂无本节点计时",
    "src": "qml/NodePage.qml",
    "zh-TW": "暫無本節點計時",
@@ -40967,6 +41569,20 @@
    "tr": "Güzelleştirme katmanı yok · özgün yüz geri yükleme ve cilt yumuşatma"
   },
   {
+   "zh": "未激活",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "未啟動",
+   "en": "Inactive",
+   "ja": "非アクティブ",
+   "ko": "미활성",
+   "es": "Inactivo",
+   "fr": "Inactif",
+   "de": "Inaktiv",
+   "pt-BR": "Inativo",
+   "ru": "Неактивно",
+   "tr": "Etkin değil"
+  },
+  {
    "zh": "未生效",
    "src": "qml/ProPage.qml",
    "zh-TW": "未生效",
@@ -41105,6 +41721,20 @@
    "pt-BR": "Backend de geração de quadros desconhecido",
    "ru": "Неизвестный механизм генерации кадров",
    "tr": "Bilinmeyen kare üretimi altyapısı"
+  },
+  {
+   "zh": "未知车辆",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "未知車輛",
+   "en": "Unknown vehicle",
+   "ja": "車両不明",
+   "ko": "차량 미확인",
+   "es": "Vehículo desconocido",
+   "fr": "Véhicule inconnu",
+   "de": "Unbekanntes Fahrzeug",
+   "pt-BR": "Veículo desconhecido",
+   "ru": "Машина не опознана",
+   "tr": "Araç bilinmiyor"
   },
   {
    "zh": "未知配置",
@@ -41693,6 +42323,34 @@
    "pt-BR": "Os metadados de cena Dolby Vision L1 e HDR10+ usam este caminho: os destaques seguem o brilho de cada frame; as sombras e os tons médios mantêm suas configurações",
    "ru": "Метаданные сцены Dolby Vision L1 и HDR10+ используют этот путь: основные моменты следуют за яркостью каждого кадра; тени и полутоны сохраняют ваши настройки.",
    "tr": "Dolby Vision L1 ve HDR10+ sahne meta verileri bu yolu kullanır: parlak alanlar her karenin parlaklığını izler; gölgeler ve orta tonlar ayarlarınızı korur"
+  },
+  {
+   "zh": "来电",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "來電",
+   "en": "Caller",
+   "ja": "通報者",
+   "ko": "신고자",
+   "es": "Denunciante",
+   "fr": "Appelant",
+   "de": "Anrufer",
+   "pt-BR": "Comunicante",
+   "ru": "Заявитель",
+   "tr": "İhbarcı"
+  },
+  {
+   "zh": "杰森",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "傑森",
+   "en": "Jason",
+   "ja": "ジェイソン",
+   "ko": "제이슨",
+   "es": "Jason",
+   "fr": "Jason",
+   "de": "Jason",
+   "pt-BR": "Jason",
+   "ru": "Джейсон",
+   "tr": "Jason"
   },
   {
    "zh": "松开以追加到播放列表",
@@ -43571,6 +44229,20 @@
    "tr": "Ekran metni tanıma başlatılıyor…"
   },
   {
+   "zh": "正在响应",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "正在應變",
+   "en": "Responding",
+   "ja": "出動中",
+   "ko": "출동 중",
+   "es": "En respuesta",
+   "fr": "Intervention en cours",
+   "de": "Einsatz läuft",
+   "pt-BR": "Em atendimento",
+   "ru": "Реагирование",
+   "tr": "Müdahale sürüyor"
+  },
+  {
    "zh": "正在唤醒主机并准备串流…",
    "src": "src/source/XboxSessionSource.cpp",
    "zh-TW": "正在喚醒主機並準備串流…",
@@ -45181,6 +45853,20 @@
    "tr": "Kaynağı önceki kareyle karşılaştırır: belirgin değişikliği olmayan pikseller önceki çıkışı yeniden kullanır; belirgin değişen alanlar yeni sonucu doğrudan alır."
   },
   {
+   "zh": "水上单位",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "水上單位",
+   "en": "Marine unit",
+   "ja": "水上部隊",
+   "ko": "수상 병력",
+   "es": "Unidad marítima",
+   "fr": "Unité nautique",
+   "de": "Wassereinheit",
+   "pt-BR": "Unidade aquática",
+   "ru": "Водное подразделение",
+   "tr": "Deniz birimi"
+  },
+  {
    "zh": "水平 / 垂直偏移",
    "src": "qml/ProDisplayPanel.qml",
    "zh-TW": "水平 / 垂直偏移",
@@ -45809,6 +46495,20 @@
    "pt-BR": "Cor rica / Relevo 3D",
    "ru": "Сочный цвет / Объём",
    "tr": "Zengin Renk / 3B Derinlik"
+  },
+  {
+   "zh": "海岸警卫队",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "海岸警衛隊",
+   "en": "Coast Guard",
+   "ja": "沿岸警備隊",
+   "ko": "해안경비대",
+   "es": "Guardacostas",
+   "fr": "Garde côtière",
+   "de": "Küstenwache",
+   "pt-BR": "Guarda Costeira",
+   "ru": "Береговая охрана",
+   "tr": "Sahil Güvenlik"
   },
   {
    "zh": "深层 512 通道直通",
@@ -47225,6 +47925,20 @@
    "tr": "Özellik Gerilimi"
   },
   {
+   "zh": "特警",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "特警",
+   "en": "SWAT",
+   "ja": "SWAT",
+   "ko": "SWAT",
+   "es": "SWAT",
+   "fr": "SWAT",
+   "de": "SWAT",
+   "pt-BR": "SWAT",
+   "ru": "Спецназ",
+   "tr": "Özel harekât"
+  },
+  {
    "zh": "状态: %1",
    "src": "src/ui/bridge/Export.cpp",
    "zh-TW": "狀態: %1",
@@ -47741,6 +48455,20 @@
    "pt-BR": "Música do rádio",
    "ru": "Музыка на радио",
    "tr": "Radyo müziği"
+  },
+  {
+   "zh": "电台：",
+   "src": "qml/overlay/GameSubCaption.qml",
+   "zh-TW": "電台：",
+   "en": "Radio: ",
+   "ja": "ラジオ：",
+   "ko": "라디오: ",
+   "es": "Radio: ",
+   "fr": "Radio : ",
+   "de": "Radio: ",
+   "pt-BR": "Rádio: ",
+   "ru": "Радио: ",
+   "tr": "Radyo: "
   },
   {
    "zh": "电影 / 番剧质感增强",
@@ -48653,6 +49381,20 @@
    "tr": "Arayüz, oynatma veya iyileştirme ayarlarını etkilemeden istediğiniz zaman ayarlanabilir."
   },
   {
+   "zh": "疑似发现",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "疑似發現",
+   "en": "Possible sighting",
+   "ja": "目撃の可能性",
+   "ko": "용의자 추정 발견",
+   "es": "Posible avistamiento",
+   "fr": "Repérage possible",
+   "de": "Mögliche Sichtung",
+   "pt-BR": "Possível avistamento",
+   "ru": "Возможное обнаружение",
+   "tr": "Olası tespit"
+  },
+  {
    "zh": "登录",
    "src": "qml/ControllerConnectionPage.qml",
    "zh-TW": "登入",
@@ -48919,6 +49661,20 @@
    "tr": "Beyaz parıltı"
   },
   {
+   "zh": "监控",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "監控",
+   "en": "CCTV",
+   "ja": "監視カメラ",
+   "ko": "CCTV",
+   "es": "CCTV",
+   "fr": "Vidéosurv.",
+   "de": "Kamera",
+   "pt-BR": "CFTV",
+   "ru": "Камеры",
+   "tr": "Kamera"
+  },
+  {
    "zh": "监控兼容绘制已启用：OSD 只显示在视频上；部分阴影与模糊简化",
    "src": "qml/SettingsPage.qml",
    "zh-TW": "監控相容繪製已啟用：OSD 只顯示在影片上；部分陰影與模糊簡化",
@@ -48933,6 +49689,20 @@
    "tr": "İzleme uyumlu çizim etkin: OSD yalnızca videoda görünür; bazı gölge ve bulanıklıklar basitleştirildi"
   },
   {
+   "zh": "监控录像",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "監控錄影",
+   "en": "CCTV footage",
+   "ja": "監視カメラ映像",
+   "ko": "CCTV 영상",
+   "es": "Grabación de CCTV",
+   "fr": "Images de vidéosurveillance",
+   "de": "Kameraaufnahmen",
+   "pt-BR": "Imagens de CFTV",
+   "ru": "Запись с камер",
+   "tr": "Kamera kaydı"
+  },
+  {
    "zh": "监控软件兼容",
    "src": "qml/SettingsPage.qml",
    "zh-TW": "監控軟體相容",
@@ -48945,6 +49715,20 @@
    "pt-BR": "Compatibilidade com overlays de monitoramento",
    "ru": "Совместимость с оверлеями мониторинга",
    "tr": "İzleme katmanı uyumluluğu"
+  },
+  {
+   "zh": "目击来电",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "目擊來電",
+   "en": "Witness call",
+   "ja": "目撃通報",
+   "ko": "목격 신고",
+   "es": "Llamada de un testigo",
+   "fr": "Appel d’un témoin",
+   "de": "Anruf eines Zeugen",
+   "pt-BR": "Ligação de testemunha",
+   "ru": "Звонок очевидца",
+   "tr": "Görgü tanığı ihbarı"
   },
   {
    "zh": "目标",
@@ -49043,6 +49827,20 @@
    "pt-BR": "Linhas alvo",
    "ru": "Целевые строки",
    "tr": "Hedef satır sayısı"
+  },
+  {
+   "zh": "目视追捕",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "目視追捕",
+   "en": "Visual pursuit",
+   "ja": "目視で追跡中",
+   "ko": "시야 확보 · 추격",
+   "es": "Persecución a la vista",
+   "fr": "Poursuite à vue",
+   "de": "Verfolgung mit Sichtkontakt",
+   "pt-BR": "Perseguição visual",
+   "ru": "Преследование с визуальным контактом",
+   "tr": "Görsel takip"
   },
   {
    "zh": "直接使用这台电脑上的手柄，串流软件创建的虚拟手柄也可用。",
@@ -49731,6 +50529,20 @@
    "tr": "Kurulumu onayla"
   },
   {
+   "zh": "确认持械",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "確認持械",
+   "en": "Armed",
+   "ja": "武装確認",
+   "ko": "무장 확인",
+   "es": "Armado confirmado",
+   "fr": "Armé (confirmé)",
+   "de": "Bewaffnet bestätigt",
+   "pt-BR": "Armado (confirmado)",
+   "ru": "Вооружён (подтверждено)",
+   "tr": "Silahlı olduğu doğrulandı"
+  },
+  {
    "zh": "磁盘写入跟不上录制，已停止录制（请换更快的磁盘或降低码率）",
    "src": "src/engine/LiveRecorder.cpp",
    "zh-TW": "磁碟寫入跟不上錄製，已停止錄製（請換更快的磁碟或降低位元率）",
@@ -50135,6 +50947,48 @@
    "pt-BR": "Vazio",
    "ru": "Пусто",
    "tr": "Boş"
+  },
+  {
+   "zh": "空中单位",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "空中單位",
+   "en": "Air unit",
+   "ja": "航空部隊",
+   "ko": "공중 부대",
+   "es": "Unidad aérea",
+   "fr": "Unité aérienne",
+   "de": "Lufteinheit",
+   "pt-BR": "Unidade aérea",
+   "ru": "Воздушное подразделение",
+   "tr": "Hava birimi"
+  },
+  {
+   "zh": "空中支援",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "空中支援",
+   "en": "Air support",
+   "ja": "航空支援",
+   "ko": "공중 지원",
+   "es": "Apoyo aéreo",
+   "fr": "Soutien aérien",
+   "de": "Luftunterstützung",
+   "pt-BR": "Apoio aéreo",
+   "ru": "Поддержка с воздуха",
+   "tr": "Hava desteği"
+  },
+  {
+   "zh": "空中移动",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "空中移動",
+   "en": "Airborne",
+   "ja": "飛行中",
+   "ko": "공중 이동",
+   "es": "En el aire",
+   "fr": "En vol",
+   "de": "In der Luft",
+   "pt-BR": "No ar",
+   "ru": "В воздухе",
+   "tr": "Havada"
   },
   {
    "zh": "空格",
@@ -50597,6 +51451,20 @@
    "pt-BR": "Tempo esgotado ao aguardar o PIN de login do PlayStation. Reconecte.",
    "ru": "Истекло время ожидания PIN-кода входа PlayStation. Пожалуйста, переподключитесь.",
    "tr": "PlayStation giriş PIN'i beklenirken zaman aşımına uğradı. Lütfen yeniden bağlanın."
+  },
+  {
+   "zh": "等待%1",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "等待%1",
+   "en": "Awaiting %1",
+   "ja": "%1を待機中",
+   "ko": "%1 대기",
+   "es": "A la espera de %1",
+   "fr": "En attente de : %1",
+   "de": "Warten auf %1",
+   "pt-BR": "Aguardando %1",
+   "ru": "Ожидание: %1",
+   "tr": "%1 bekleniyor"
   },
   {
    "zh": "等待信号",
@@ -56339,6 +57207,48 @@
    "tr": "Dokunmatik yüzey tıklaması"
   },
   {
+   "zh": "警力部署点",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "警力部署點",
+   "en": "Deployment site",
+   "ja": "警備配置地点",
+   "ko": "배치 지점",
+   "es": "Punto de despliegue",
+   "fr": "Point de déploiement",
+   "de": "Einsatzort",
+   "pt-BR": "Ponto de mobilização",
+   "ru": "Место развёртывания",
+   "tr": "Konuşlanma noktası"
+  },
+  {
+   "zh": "警员",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "警員",
+   "en": "Officer",
+   "ja": "警察官",
+   "ko": "경찰관",
+   "es": "Agente",
+   "fr": "Agent",
+   "de": "Streife",
+   "pt-BR": "Policial",
+   "ru": "Полицейский",
+   "tr": "Polis"
+  },
+  {
+   "zh": "警员目视",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "警員目視",
+   "en": "Officer sighting",
+   "ja": "警察官が目視",
+   "ko": "경찰관 목격",
+   "es": "Avistamiento por un agente",
+   "fr": "Repérage par un agent",
+   "de": "Sichtung durch Streife",
+   "pt-BR": "Avistado por policial",
+   "ru": "Обнаружен полицейским",
+   "tr": "Polis tarafından görüldü"
+  },
+  {
    "zh": "警情资料库",
    "src": "src/ui/GameSubController.cpp",
    "zh-TW": "警情資料庫",
@@ -56351,6 +57261,48 @@
    "pt-BR": "banco de dados policial",
    "ru": "база данных полиции",
    "tr": "polis bilgi veritabanı"
+  },
+  {
+   "zh": "警方已确认身份",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "警方已確認身分",
+   "en": "Police confirmed identity",
+   "ja": "警察が身元を確認",
+   "ko": "경찰이 신원 확인",
+   "es": "La policía confirmó la identidad",
+   "fr": "Identité confirmée par la police",
+   "de": "Polizei hat Identität bestätigt",
+   "pt-BR": "A polícia confirmou a identidade",
+   "ru": "Полиция подтвердила личность",
+   "tr": "Polis kimliği doğruladı"
+  },
+  {
+   "zh": "警方掌握的外观",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "警方掌握的外觀",
+   "en": "Suspect description",
+   "ja": "容疑者の特徴",
+   "ko": "용의자 인상착의",
+   "es": "Descripción del sospechoso",
+   "fr": "Signalement du suspect",
+   "de": "Merkmale",
+   "pt-BR": "Descrição do suspeito",
+   "ru": "Приметы подозреваемого",
+   "tr": "Şüphelinin eşkali"
+  },
+  {
+   "zh": "警犬",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "警犬",
+   "en": "K-9 unit",
+   "ja": "警察犬",
+   "ko": "경찰견",
+   "es": "Unidad canina",
+   "fr": "Unité cynophile",
+   "de": "Diensthund",
+   "pt-BR": "Unidade canina",
+   "ru": "Служебная собака",
+   "tr": "Polis köpeği"
   },
   {
    "zh": "警用无线电位置",
@@ -56407,6 +57359,20 @@
    "pt-BR": "Exibição do rádio policial",
    "ru": "Отображение полицейской рации",
    "tr": "Polis telsizi görünümü"
+  },
+  {
+   "zh": "警频",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "警頻",
+   "en": "Police radio",
+   "ja": "警察無線",
+   "ko": "경찰 무전",
+   "es": "Radio policial",
+   "fr": "Radio police",
+   "de": "Polizeifunk",
+   "pt-BR": "Rádio policial",
+   "ru": "Полицейское радио",
+   "tr": "Polis telsizi"
   },
   {
    "zh": "让主机切换到串流分辨率",
@@ -58257,6 +59223,20 @@
    "tr": "İstenen bit hızı"
   },
   {
+   "zh": "请求追加%1",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "請求追加%1",
+   "en": "Requesting additional %1",
+   "ja": "%1の増援を要請",
+   "ko": "%1 추가 요청",
+   "es": "Se solicita apoyo adicional de %1",
+   "fr": "Renfort demandé : %1",
+   "de": "Weitere Kräfte angefordert: %1",
+   "pt-BR": "Reforço solicitado: %1",
+   "ru": "Запрос дополнительных сил: %1",
+   "tr": "Ek destek talebi: %1"
+  },
+  {
    "zh": "请等待 PSN 操作完成后再连接。",
    "src": "src/ui/PsnService.cpp",
    "zh-TW": "請等待 PSN 操作完成後再連線。",
@@ -58717,6 +59697,20 @@
    "pt-BR": "Ler faixas extras",
    "ru": "Читать дополнительные треки",
    "tr": "Ek parçaları oku"
+  },
+  {
+   "zh": "调度中心",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "調度中心",
+   "en": "Dispatch",
+   "ja": "指令室",
+   "ko": "상황실",
+   "es": "Central",
+   "fr": "Centrale",
+   "de": "Leitstelle",
+   "pt-BR": "Central",
+   "ru": "Диспетчер",
+   "tr": "Komuta merkezi"
   },
   {
    "zh": "调度等待",
@@ -59825,6 +60819,20 @@
    "tr": "NPC altyazı eşleştirme"
   },
   {
+   "zh": "路人：",
+   "src": "qml/overlay/GameSubCaption.qml",
+   "zh-TW": "路人：",
+   "en": "NPC: ",
+   "ja": "通行人：",
+   "ko": "NPC: ",
+   "es": "PNJ: ",
+   "fr": "PNJ : ",
+   "de": "NPC: ",
+   "pt-BR": "NPC: ",
+   "ru": "НИП: ",
+   "tr": "NPC: "
+  },
+  {
    "zh": "路径已复制",
    "src": "src/ui/PerfDiagnostics.cpp",
    "zh-TW": "路徑已複製",
@@ -59837,6 +60845,48 @@
    "pt-BR": "Caminho copiado",
    "ru": "Путь скопирован",
    "tr": "Yol kopyalandı"
+  },
+  {
+   "zh": "路障",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "路障",
+   "en": "Roadblock",
+   "ja": "検問",
+   "ko": "도로 차단",
+   "es": "Bloqueo vial",
+   "fr": "Barrage routier",
+   "de": "Straßensperre",
+   "pt-BR": "Bloqueio viário",
+   "ru": "Блокпост",
+   "tr": "Yol barikatı"
+  },
+  {
+   "zh": "路障已设置",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "路障已設置",
+   "en": "Roadblock set",
+   "ja": "検問設置済み",
+   "ko": "도로 차단 완료",
+   "es": "Bloqueo vial establecido",
+   "fr": "Barrage routier en place",
+   "de": "Straßensperre eingerichtet",
+   "pt-BR": "Bloqueio viário montado",
+   "ru": "Блокпост установлен",
+   "tr": "Yol barikatı kuruldu"
+  },
+  {
+   "zh": "路障待部署",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "路障待部署",
+   "en": "Roadblock pending",
+   "ja": "検問設置待ち",
+   "ko": "도로 차단 대기",
+   "es": "Bloqueo vial pendiente",
+   "fr": "Barrage routier en attente",
+   "de": "Straßensperre ausstehend",
+   "pt-BR": "Bloqueio viário pendente",
+   "ru": "Блокпост ожидается",
+   "tr": "Yol barikatı bekleniyor"
   },
   {
    "zh": "跳转失败",
@@ -59879,6 +60929,20 @@
    "pt-BR": "Pular esta",
    "ru": "Пропустить этот",
    "tr": "Bunu atla"
+  },
+  {
+   "zh": "身份已确认",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "身分已確認",
+   "en": "Identity confirmed",
+   "ja": "身元確認済み",
+   "ko": "신원 확인",
+   "es": "Identidad confirmada",
+   "fr": "Identité confirmée",
+   "de": "Identität bestätigt",
+   "pt-BR": "Identidade confirmada",
+   "ru": "Личность подтверждена",
+   "tr": "Kimlik doğrulandı"
   },
   {
    "zh": "轨道 {} 所需字幕编解码器不可用",
@@ -60257,6 +61321,20 @@
    "pt-BR": "Carregar fonte…",
    "ru": "Открыть источник…",
    "tr": "Kaynak yükle..."
+  },
+  {
+   "zh": "载具",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "載具",
+   "en": "Vehicle",
+   "ja": "車両",
+   "ko": "차량",
+   "es": "Vehículo",
+   "fr": "Véhicule",
+   "de": "Fahrzeug",
+   "pt-BR": "Veículo",
+   "ru": "Транспорт",
+   "tr": "Araç"
   },
   {
    "zh": "输入",
@@ -62147,6 +63225,90 @@
    "pt-BR": "Repetições consecutivas ≥3 atualizações: %1",
    "ru": "Повторы ≥3 обновлений подряд: %1",
    "tr": "≥3 yenileme üst üste tekrar: %1"
+  },
+  {
+   "zh": "追踪",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "追蹤",
+   "en": "Tracking",
+   "ja": "追跡",
+   "ko": "추적",
+   "es": "Seguimiento",
+   "fr": "Suivi",
+   "de": "Ortung",
+   "pt-BR": "Rastreamento",
+   "ru": "Слежение",
+   "tr": "Takip"
+  },
+  {
+   "zh": "追踪信号已丢失",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "追蹤訊號已遺失",
+   "en": "Tracking signal lost",
+   "ja": "追跡信号途絶",
+   "ko": "추적 신호 끊김",
+   "es": "Señal de rastreo perdida",
+   "fr": "Signal de suivi perdu",
+   "de": "Ortungssignal verloren",
+   "pt-BR": "Sinal de rastreamento perdido",
+   "ru": "Сигнал слежения потерян",
+   "tr": "Takip sinyali kayıp"
+  },
+  {
+   "zh": "追踪信号已恢复",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "追蹤訊號已恢復",
+   "en": "Tracking signal restored",
+   "ja": "追跡信号復旧",
+   "ko": "추적 신호 복구",
+   "es": "Señal de rastreo recuperada",
+   "fr": "Signal de suivi rétabli",
+   "de": "Ortungssignal wieder da",
+   "pt-BR": "Sinal de rastreamento restabelecido",
+   "ru": "Сигнал слежения восстановлен",
+   "tr": "Takip sinyali geri geldi"
+  },
+  {
+   "zh": "追踪信号正常",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "追蹤訊號正常",
+   "en": "Tracking signal active",
+   "ja": "追跡信号正常",
+   "ko": "추적 신호 정상",
+   "es": "Señal de rastreo activa",
+   "fr": "Signal de suivi actif",
+   "de": "Ortungssignal aktiv",
+   "pt-BR": "Sinal de rastreamento ativo",
+   "ru": "Сигнал слежения активен",
+   "tr": "Takip sinyali etkin"
+  },
+  {
+   "zh": "追踪信号（旧通报）",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "追蹤訊號（舊通報）",
+   "en": "Tracking signal (old report)",
+   "ja": "追跡信号（以前の報告）",
+   "ko": "추적 신호 (이전 보고)",
+   "es": "Señal de rastreo (aviso anterior)",
+   "fr": "Signal de suivi (ancien signalement)",
+   "de": "Ortungssignal (ältere Meldung)",
+   "pt-BR": "Sinal de rastreamento (aviso anterior)",
+   "ru": "Сигнал слежения (предыдущее сообщение)",
+   "tr": "Takip sinyali (eski bildirim)"
+  },
+  {
+   "zh": "追踪器",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "追蹤器",
+   "en": "Tracker",
+   "ja": "追跡装置",
+   "ko": "추적기",
+   "es": "Rastreador",
+   "fr": "Traceur",
+   "de": "Peilsender",
+   "pt-BR": "Rastreador",
+   "ru": "Маячок",
+   "tr": "Takip cihazı"
   },
   {
    "zh": "退出 Xbox 账号？",
@@ -64165,6 +65327,20 @@
    "tr": "Kumandayı yeniden bağla"
   },
   {
+   "zh": "重新目视",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "重新目視",
+   "en": "Visual regained",
+   "ja": "目視回復",
+   "ko": "용의자 재발견",
+   "es": "De nuevo a la vista",
+   "fr": "De nouveau en vue",
+   "de": "Wieder in Sicht",
+   "pt-BR": "Novamente à vista",
+   "ru": "Снова виден",
+   "tr": "Görsel temas yeniden kuruldu"
+  },
+  {
    "zh": "重新连接后生效。1440p 需要 Xbox Series X|S、支持的系统版本，以及 1440p 或 4K 主机显示设置。实际分辨率请查看串流统计。",
    "src": "qml/XboxResolutionRow.qml",
    "zh-TW": "重新連線後生效。1440p 需要 Xbox Series X|S、支援的系統版本，以及 1440p 或 4K 主機顯示設定。實際解析度請查看串流統計。",
@@ -65605,6 +66781,20 @@
    "pt-BR": "Usa fluxo óptico · Estabiliza folhagem, grades e texto fino",
    "ru": "Через оптический поток · Стабилизирует листву, решётки и мелкий текст",
    "tr": "Optik akış kullanır · Yaprakları, çitleri ve ince metinleri dengeler"
+  },
+  {
+   "zh": "露西娅",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "露西亞",
+   "en": "Lucia",
+   "ja": "ルシア",
+   "ko": "루시아",
+   "es": "Lucia",
+   "fr": "Lucia",
+   "de": "Lucia",
+   "pt-BR": "Lucia",
+   "ru": "Лусия",
+   "tr": "Lucia"
   },
   {
    "zh": "静止优先（文字更稳）",

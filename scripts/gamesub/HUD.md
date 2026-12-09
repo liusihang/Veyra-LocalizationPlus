@@ -46,9 +46,10 @@
 | 字段 | 含义 |
 |---|---|
 | `active` | 是否允许显示，false 清空字幕和 HUD |
+| `uiLocale` | 可选，播放器界面语言，用于同步独立预览和录制 QML 引擎；不选择字幕语言包 |
 | `caption` | 已通过后端和宿主时效核验的字幕；字段沿用 `visible/original/translation/source/audioId/channels` |
 | `layout` | QML 逻辑坐标中的 `videoRect`、`captionRect` 和 `fontPx`，沿用宿主画面投影；空字幕矩形明确表示隐藏 |
-| `displayMode` | 0 中文优先、1 原文、2 双语 |
+| `displayMode` | 0 译文优先、1 原文、2 译文与原文双语；译文来自字幕语言包 |
 | `radioDisplayMode` / `npcDisplayMode` / `musicDisplayMode` / `policeLanguageMode` | 各频道独立语言，0/1/2；未提供或 -1 时跟随 `displayMode` |
 | `size` / `position` | 现有三档字号和 `belowOfficial/top/aboveOfficial` 位置 |
 | `music` | 可选歌曲快照：`visible/audioId/title/artist/currentIndex/cues`；每条歌词含 `index/original/translation`，由后端音频时钟选择当前句 |
@@ -62,6 +63,12 @@
 | `policePosition` | 旧宿主的共用位置（`topLeft` 或 `bottomRight`），作为两个新位置字段的默认值。配置文件对某个模块设了自定义坐标时，该模块优先使用自定义位置。 |
 
 歌曲和电台/播客各自保留识别时间轴，可以同时显示；位于相同顶部或底部区域时，播报暂时遮挡歌词，歌曲时间轴继续推进，播报结束后恢复歌词。电台/播客锁定后，按录音时钟切字幕句，核验可补充新证据；某个查询窗口漏掉时多留一个查询节拍，仍受跟踪有效期限制。真正静音时只保留短期的定位锚点，等待同一录音的声音重新得到核验，不播放下一句。电台/播客与路人使用逐句字幕组件，歌曲使用滚动歌词组件；电台或有效歌曲存在时隐藏路人，包括前奏、间奏与纯音乐。歌词开关只控制歌词显示。电台/歌曲清空后，仅显示当前仍有效的路人快照。警频独立显示，不参与这一来源选择。
+
+### 界面翻译
+
+固定文案、说话人标签、相对时间和支援阶段用 `qsTr()` 接入宿主的 `i18n/catalog.json`。新布局复用相同的翻译键；有占位符的句子保留整句，避免按中文词序拼接。布局按译后文字测宽。独立显示包继续只依赖 Qt Quick；旧宿主没有对应译文时显示简体中文原文，HUD 接口版本仍为 1。
+
+识别结果继续使用稳定的状态、角色和单位编号；不要用译文比对身份或判断警情。字幕正文由译文语言包提供，未知地名、衣着等后端提供的文字不由 QML 猜译。可用 `python3 scripts/i18n/extract.py --check` 和 `tests/qml/test_hud_i18n.py` 核对词表与同屏切换。
 
 ### 电台逐句歌词
 

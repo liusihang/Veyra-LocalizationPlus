@@ -289,14 +289,18 @@ Item {
     readonly property int pxCaption: 16
     readonly property int pxSource: 14
     // Shared grid: label, optional glyph, value and a right-aligned age column.
-    readonly property int labelColumnWidth: 60
+    readonly property int labelColumnWidth: Math.ceil(Math.max(60,
+        metaMetrics.advanceWidth(qsTr("载具")), metaMetrics.advanceWidth(qsTr("移动")),
+        metaMetrics.advanceWidth(qsTr("警力部署点")), metaMetrics.advanceWidth(qsTr("已知位置"))))
     readonly property int glyphColumnWidth: 14
     readonly property int factGap: 7
     readonly property real chipHeight: Math.ceil(metaMetrics.height) + 6
     readonly property real smallBadgeHeight: Math.ceil(smallMetaMetrics.height) + 4
     // Reserve the full seconds/minutes range before the first clock tick.
-    readonly property real ageColumnWidth: Math.ceil(ageMetrics.advanceWidth("999分钟前"))
-    readonly property real chipAgeColumnWidth: Math.ceil(Math.max(ageMetrics.advanceWidth("59秒前"), ageMetrics.advanceWidth("1分钟前")))
+    readonly property real ageColumnWidth: Math.ceil(Math.max(chipAgeColumnWidth,
+        ageMetrics.advanceWidth(qsTr("%1分钟前").arg(999))))
+    readonly property real chipAgeColumnWidth: Math.ceil(Math.max(ageMetrics.advanceWidth(qsTr("刚刚")),
+        ageMetrics.advanceWidth(qsTr("%1秒前").arg(59)), ageMetrics.advanceWidth(qsTr("%1分钟前").arg(1))))
     FontMetrics { id: metaMetrics; font.family: root.uiFont; font.pixelSize: root.pxMeta; font.weight: Font.Medium }
     FontMetrics { id: supportMetrics; font.family: root.uiFont; font.pixelSize: root.pxMeta; font.weight: Font.Medium }
     FontMetrics { id: smallMetaMetrics; font.family: root.uiFont; font.pixelSize: Math.max(11,root.pxMeta-1); font.weight: Font.Medium }
@@ -404,9 +408,9 @@ Item {
             values.push(factColumns+clothingMetrics.advanceWidth(locationObj.place))
         }
         if (appearanceColumns.length || threatObj) {
-            values.push(metaMetrics.advanceWidth("警方掌握的外观")+14+2*Math.max(18,
-                (threatObj ? metaMetrics.advanceWidth(threatObj.label)+12 : 0)
-                +(identityInAppearanceHeader ? smallMetaMetrics.advanceWidth("身份已确认")+17 : 0)))
+            values.push(metaMetrics.advanceWidth(qsTr("警方掌握的外观"))+14+2*Math.max(18,
+                (threatObj ? metaMetrics.advanceWidth(threatLabel(threatObj))+12 : 0)
+                +(identityInAppearanceHeader ? smallMetaMetrics.advanceWidth(qsTr("身份已确认"))+17 : 0)))
             if (appearanceColumns.length) {
                 const widths = appearanceColumns.map(person => Math.max(
                     metaMetrics.advanceWidth(appearanceSubjectLabel(person)),
@@ -941,9 +945,9 @@ Item {
         const a = ageSec(updatedAt)
         if (a < 0) return ""
         const s = Math.floor(a)
-        if (s < 1) return "刚刚"
-        if (s >= 60) return Math.floor(s / 60) + "分钟前"
-        return s + "秒前"
+        if (s < 1) return qsTr("刚刚")
+        if (s >= 60) return qsTr("%1分钟前").arg(Math.floor(s / 60))
+        return qsTr("%1秒前").arg(s)
     }
 
     function ageInk(updatedAt) {
@@ -973,20 +977,20 @@ Item {
 
     function sourceLabel(src) {
         switch (src) {
-        case "officer": return "警员目视"
-        case "witness": return "目击来电"
-        case "cctv":    return "监控录像"
-        case "tracker": return "追踪器"
+        case "officer": return qsTr("警员目视")
+        case "witness": return qsTr("目击来电")
+        case "cctv":    return qsTr("监控录像")
+        case "tracker": return qsTr("追踪器")
         default:        return ""
         }
     }
 
     function sourceShortLabel(src) {
         switch (src) {
-        case "officer": return "警员"
-        case "witness": return "来电"
-        case "cctv":    return "监控"
-        case "tracker": return "追踪"
+        case "officer": return qsTr("警员")
+        case "witness": return qsTr("来电")
+        case "cctv":    return qsTr("监控")
+        case "tracker": return qsTr("追踪")
         default:        return ""
         }
     }
@@ -1012,22 +1016,22 @@ Item {
         ? (visualState === "suspected" ? "suspected" : "reported") : visualState
     readonly property string visualStateLabel: {
         switch (visualState) {
-        case "visual": return "目视追捕"
-        case "regained": return "重新目视"
-        case "lost": return "失去目视"
-        case "reported": return "接到报案"
-        case "suspected": return "疑似发现"
+        case "visual": return qsTr("目视追捕")
+        case "regained": return qsTr("重新目视")
+        case "lost": return qsTr("失去目视")
+        case "reported": return qsTr("接到报案")
+        case "suspected": return qsTr("疑似发现")
         default: return visualObj && visualObj.detail ? String(visualObj.detail)
-                       : searchObj ? (isStandDown ? "各单位撤回" : "搜索通报") : ""
+                       : searchObj ? (isStandDown ? qsTr("各单位撤回") : qsTr("搜索通报")) : ""
         }
     }
     readonly property string visualHeadline: visualStateLabel
     readonly property string searchLabel: {
         if (!searchObj) return ""
         switch (searchObj.state) {
-        case "active": return "搜寻中"
-        case "ordered": return "已下达搜索指令"
-        case "standdown": return "已下达撤回指令"
+        case "active": return qsTr("搜寻中")
+        case "ordered": return qsTr("已下达搜索指令")
+        case "standdown": return qsTr("已下达撤回指令")
         default: return searchObj.label || ""
         }
     }
@@ -1039,9 +1043,9 @@ Item {
     readonly property real primaryStatusUpdatedAt: displayedStatus && displayedStatus.action ? displayedStatus.action.updatedAt : wantedStyleObj && (wantedHeat || !visualObj)
         ? wantedStyleObj.updatedAt : visualObj ? visualObj.updatedAt : -1
     readonly property string headerLabel: displayedStatus && displayedStatus.action ? String(displayedStatus.action.label) : wantedHeat
-        ? (wantedDisplayState === "heat_known" ? "区域警戒 · 特征已知" : "区域警戒 · 特征未知")
+        ? (wantedDisplayState === "heat_known" ? qsTr("区域警戒 · 特征已知") : qsTr("区域警戒 · 特征未知"))
         : visualHeadline + (mergeSearch ? " · " + searchLabel : "") || (wantedStyleObj
-            ? wantedDisplayState === "reported" ? "接到报案" : wantedDisplayState === "inactive" ? "未激活" : "正在响应" : "")
+            ? wantedDisplayState === "reported" ? qsTr("接到报案") : wantedDisplayState === "inactive" ? qsTr("未激活") : qsTr("正在响应") : "")
 
     readonly property var trackerObj: displayedStatus && displayedStatus.tracker && displayedStatus.tracker.state
                                        ? reportedFact(displayedStatus.tracker) : null
@@ -1050,9 +1054,9 @@ Item {
     readonly property bool trackerMuted: trackerLost || trackerStale
     readonly property bool trackerHasNewLoc: trackerObj !== null && trackerObj.hasNewLocation === true
     readonly property string trackerLabel: trackerStale
-        ? (trackerLost ? "信号丢失（旧通报）" : trackerObj.state === "restored" ? "信号恢复（旧通报）" : "追踪信号（旧通报）")
+        ? (trackerLost ? qsTr("信号丢失（旧通报）") : trackerObj.state === "restored" ? qsTr("信号恢复（旧通报）") : qsTr("追踪信号（旧通报）"))
         : trackerObj ? String(trackerObj.label ||
-        (trackerLost ? "追踪信号已丢失" : trackerObj.state === "restored" ? "追踪信号已恢复" : "追踪信号正常")) : ""
+        (trackerLost ? qsTr("追踪信号已丢失") : trackerObj.state === "restored" ? qsTr("追踪信号已恢复") : qsTr("追踪信号正常"))) : ""
     function locationForDisplay(value) {
         if (!value) return null
         const fact = value.displayLocation !== undefined ? value.displayLocation : value.location
@@ -1086,7 +1090,7 @@ Item {
                                         ? reportedFact(displayedStatus.mobility) : null
     function mobilityText(fact) {
         return fact ? String(fact.description || fact.model || fact.vehicleClass
-            || (isAirborne(fact) ? "空中移动" : fact.mode === "foot" ? "徒步" : "未知车辆")) : "未知车辆"
+            || (isAirborne(fact) ? qsTr("空中移动") : fact.mode === "foot" ? qsTr("徒步") : qsTr("未知车辆"))) : qsTr("未知车辆")
     }
     function isAirborne(fact) {
         return !!fact && (fact.mode === "airborne" || fact.reportedMode === "airborne")
@@ -1101,7 +1105,7 @@ Item {
     // Kept for existing single-report callers; all rendering uses the list.
     readonly property var appearanceObj: appearanceItems.length > 0 ? appearanceItems[0] : null
     readonly property var clothingRows: {
-        const rows = [], labels = {top: "上装", bottom: "下装", fullBody: "全身", headgear: "头部"}
+        const rows = [], labels = {top: qsTr("上装"), bottom: qsTr("下装"), fullBody: qsTr("全身"), headgear: qsTr("头部")}
         for (const person of (displayedStatus && displayedStatus.clothing || [])) {
             const parts = person.parts || {}
             // A full outfit occupies the torso/legs region. A newer separate
@@ -1153,13 +1157,16 @@ Item {
         return Qt.rgba(color.r*level,color.g*level,color.b*level,1)
     }
     function appearanceSubjectLabel(item) {
-        if (item.identityConfirmed === true && String(item.name || "").trim())
-            return ({"杰森·杜瓦尔":"杰森","露西娅·卡米诺斯":"露西娅"})[String(item.name)] || String(item.name)
+        if (item.identityConfirmed === true && String(item.name || "").trim()) {
+            if (item.subjectId === "jason_duval" || item.name === "杰森·杜瓦尔") return qsTr("杰森")
+            if (item.subjectId === "lucia_caminos" || item.name === "露西娅·卡米诺斯") return qsTr("露西娅")
+            return String(item.name)
+        }
         switch (item.subjectId) {
-        case "suspect_a": return "嫌犯 A"
-        case "suspect_b": return "嫌犯 B"
-        case "suspect_single": return "嫌犯"
-        default: return "嫌疑人"
+        case "suspect_a": return qsTr("嫌犯 A")
+        case "suspect_b": return qsTr("嫌犯 B")
+        case "suspect_single": return qsTr("嫌犯")
+        default: return qsTr("嫌疑人")
         }
     }
     function dyeTitleInk(item) {
@@ -1170,7 +1177,7 @@ Item {
     function appearanceText(item) {
         const parts = [String(item.description || item.marking || "")]
             .filter((text,index,array) => text && array.indexOf(text) === index)
-        return parts.join(" · ") || (item.known === true || item.identityConfirmed === true ? "已知外貌" : "")
+        return parts.join(" · ") || (item.known === true || item.identityConfirmed === true ? qsTr("已知外貌") : "")
     }
     readonly property var threatObj: displayedStatus && displayedStatus.threat && displayedStatus.threat.label
                                       ? reportedFact(displayedStatus.threat) : null
@@ -1181,7 +1188,7 @@ Item {
         : ["destination", "departure_location", "passed", "incident"].indexOf(locationObj.role) >= 0 ? locationObj.role
         : locationObj.source === "tracker" ? "tracker"
         : locationObj.source === "cctv" ? "cctv" : isVisualLost ? "last" : "reported"
-    readonly property string locationLabel: locationObj && locationObj.kind === "deployment" ? "警力部署点" : "已知位置"
+    readonly property string locationLabel: locationObj && locationObj.kind === "deployment" ? qsTr("警力部署点") : qsTr("已知位置")
     readonly property bool locationIsLastSeen: locationKind === "last"
     readonly property bool freshSensorLocation: locationObj !== null && isFreshEnough(locationObj.updatedAt)
         && (locationKind === "tracker" || locationKind === "cctv")
@@ -1235,26 +1242,43 @@ Item {
         default: return "·"
         }
     }
+    // Unit values are stable input identifiers, even where the legacy wire
+    // format uses Chinese. Localize the display name after resolving the phase.
+    function supportUnitName(unit) {
+        switch (unit) {
+        case "空中单位": return qsTr("空中单位")
+        case "特警": return qsTr("特警")
+        case "战术单位": return qsTr("战术单位")
+        case "国安局": return qsTr("国安局")
+        case "军方": return qsTr("军方")
+        case "坦克": return qsTr("坦克")
+        case "路障": return qsTr("路障")
+        case "警犬": return qsTr("警犬")
+        case "水上单位": return qsTr("水上单位")
+        case "海岸警卫队": return qsTr("海岸警卫队")
+        default: return unit || qsTr("支援")
+        }
+    }
     function stageLabel(item) {
-        const unit = item.unit || "支援"
-        if (item.additional === true && item.noticeOnly === true) return "请求追加" + unit
-        const phase = supportPhase(item.stage,unit,item.direction)
-        // Roadblocks are set rather than arriving as a responding unit.
+        const unit = item.unit
+        const name = supportUnitName(unit)
+        if (item.additional === true && item.noticeOnly === true) return qsTr("请求追加%1").arg(name)
+        const stage = item.stage, phase = supportPhase(stage,unit,item.direction)
         if (unit === "路障") {
-            if (phase === "pending") return "路障待部署"
-            if (phase === "on_scene") return "路障已设置"
+            if (phase === "pending") return qsTr("路障待部署")
+            if (phase === "on_scene") return qsTr("路障已设置")
         }
         switch (phase) {
-        case "outbound_order": return unit + (unit === "空中单位" ? "返航中" : "撤离中")
-        case "pending": return "等待" + unit
-        case "incoming": return unit + "在途"
-        case "on_scene": return unit + "已到场"
-        case "leaving": return unit + (unit === "空中单位" ? "返航中" : "撤离中")
-        case "withdrawn": return unit + "已撤离"
-        case "unavailable": return unit + "不可用"
-        case "deploying": return unit + "部署中"
+        case "outbound_order": case "leaving": return unit === "空中单位"
+            ? qsTr("%1返航中").arg(name) : qsTr("%1撤离中").arg(name)
+        case "pending": return qsTr("等待%1").arg(name)
+        case "incoming": return qsTr("%1在途").arg(name)
+        case "on_scene": return qsTr("%1已到场").arg(name)
+        case "withdrawn": return qsTr("%1已撤离").arg(name)
+        case "unavailable": return qsTr("%1不可用").arg(name)
+        case "deploying": return qsTr("%1部署中").arg(name)
         case "reported": return ""
-        default: return String(item.label || unit)
+        default: return item.label || name
         }
     }
     function visibleSupportUnit(item) {
@@ -1472,6 +1496,22 @@ Item {
     // a quiet header badge only where the confirmed target has no spoken name.
     readonly property bool identityInAppearanceHeader: appearanceItems.some(person => person.identityConfirmed === true && !String(person.name || "").trim())
     readonly property bool showSuspectsChip: false
+    // Keep arbitrary intelligence text from the backend as supplied.
+    function threatLabel(fact) {
+        switch (fact?.label) {
+        case "确认持械": return qsTr("确认持械")
+        case "可能持械": return qsTr("可能持械")
+        default: return fact ? String(fact.label || "") : ""
+        }
+    }
+    function suspectLabel(fact) {
+        switch (fact?.label) {
+        case "警方已确认身份": return qsTr("警方已确认身份")
+        case "嫌犯分头行动": return qsTr("嫌犯分头行动")
+        case "多名嫌犯": return qsTr("多名嫌犯")
+        default: return fact ? String(fact.label || "") : ""
+        }
+    }
     readonly property bool threatConfirmed: threatObj !== null && threatObj.certainty === "confirmed"
     function inputMajorEvent() {
         return null // This presentation slot now belongs exclusively to support.
@@ -1527,11 +1567,6 @@ Item {
         if (["officer","警员"].indexOf(role) >= 0) return "officer"
         return ["air_dispatch", "military", "air_unit"].indexOf(role) >= 0 ? role : ""
     }
-    function captionLabel(role) {
-        return role === "dispatcher" ? "调度中心" : role === "officer" ? "警员"
-            : role === "air_dispatch" ? "空中支援" : role === "military" ? "军方"
-            : role === "air_unit" ? "空中单位" : "警频"
-    }
     function captionTime(value) {
         if (!value) return -1
         if (value.updatedAt !== undefined && isFinite(Number(value.updatedAt))) return Number(value.updatedAt)
@@ -1561,7 +1596,17 @@ Item {
                                                   ? (captionStable + captionDraft) : captionFallback
     readonly property string captionSourceText: (caption && caption.sourceText) ? String(caption.sourceText) : ""
     readonly property string captionSpeakerRole: captionRole(caption)
-    readonly property string captionSpeakerLabel: captionLabel(captionSpeakerRole)
+    function speakerLabel(role) {
+        switch (role) {
+        case "dispatcher": return qsTr("调度中心")
+        case "officer": return qsTr("警员")
+        case "air_dispatch": return qsTr("空中支援")
+        case "military": return qsTr("军方")
+        case "air_unit": return qsTr("空中单位")
+        default: return qsTr("警频")
+        }
+    }
+    readonly property string captionSpeakerLabel: speakerLabel(captionSpeakerRole)
     readonly property bool captionShowEnglish: (showSourceText || caption && caption.showEnglish === true) && captionSourceText.length > 0
     readonly property string captionIdentity: caption ? String(caption.identity || "") + "|" + captionDisplayPlain : ""
 
@@ -1759,8 +1804,9 @@ Item {
                                         id: visualMotion
                                         factKey: "visual"
                                         available: headerRow.visible
-                                        revision: JSON.stringify([root.headerLabel, root.primaryStatusUpdatedAt,
-                                            root.mergeSearch && root.searchObj && root.searchObj.updatedAt])
+                                        revision: JSON.stringify([root.visualState, root.visualObj?.detail,
+                                            root.wantedDisplayState, root.primaryStatusUpdatedAt,
+                                            root.searchObj?.state, root.mergeSearch && root.searchObj?.updatedAt])
                                     }
 
                                     Item {
@@ -1906,11 +1952,11 @@ Item {
                                         id: searchMotion
                                         factKey: "search"
                                         available: root.searchObj !== null
-                                        revision: JSON.stringify([root.searchLabel, root.searchObj && root.searchObj.updatedAt])
+                                        revision: JSON.stringify([root.searchObj?.state, root.searchObj?.label, root.searchObj?.updatedAt])
                                     }
                                     HudText {
                                         Layout.fillWidth: true
-                                        text: root.mergeSearch ? "搜索通报" : root.searchLabel
+                                        text: root.mergeSearch ? qsTr("搜索通报") : root.searchLabel
                                             horizontalAlignment: Text.AlignHCenter
                                         color: root.searchObj ? root.factValueInk(root.searchObj.updatedAt, false) : root.cInkSecondary
                                         font.pixelSize: root.pxMeta
@@ -1972,15 +2018,16 @@ Item {
                                             id: mobilityMotion
                                             factKey: "mobility"
                                             available: mobilityBlock.presented !== null
-                                            revision: JSON.stringify([root.mobilityText(mobilityBlock.presented), mobilityBlock.presented && mobilityBlock.presented.colorKey,
-                                                mobilityBlock.presented && mobilityBlock.presented.updatedAt])
+                                            revision: JSON.stringify([mobilityBlock.presented?.description || mobilityBlock.presented?.model
+                                                || mobilityBlock.presented?.vehicleClass || mobilityBlock.presented?.mode,
+                                                mobilityBlock.presented?.colorKey, mobilityBlock.presented?.updatedAt])
                                         }
 
                                         HudText {
                                             objectName: "policeMobilityLabel"
                                             Layout.alignment: Qt.AlignVCenter
                                             text: (mobilityBlock.presented && (mobilityBlock.presented.mode === "foot"
-                                                || root.isAirborne(mobilityBlock.presented))) ? "移动" : "载具"
+                                                || root.isAirborne(mobilityBlock.presented))) ? qsTr("移动") : qsTr("载具")
                                             horizontalAlignment: Text.AlignHCenter
                                             color: root.cInkMuted
                                             font.pixelSize: root.pxMeta
@@ -2097,7 +2144,7 @@ Item {
                                         HudText {
                                             objectName: "policeLocationLabel"
                                             Layout.alignment: Qt.AlignVCenter
-                                            text: locationBlock.presented ? (locationBlock.presented.kind === "deployment" ? "警力部署点" : "已知位置") : ""
+                                            text: locationBlock.presented ? (locationBlock.presented.kind === "deployment" ? qsTr("警力部署点") : qsTr("已知位置")) : ""
                                             horizontalAlignment: Text.AlignHCenter
                                             color: root.locationAccent
                                             font.pixelSize: root.pxMeta
@@ -2194,12 +2241,16 @@ Item {
                                             }
                                         }
                                         HudText {
-                                            anchors.centerIn: parent
-                                            width: Math.max(0,parent.width-2*Math.max(18,appearanceBadges.width)-14)
+                                            readonly property real centeredWidth: Math.max(0,
+                                                parent.width-2*Math.max(18,appearanceBadges.width)-14)
+                                            readonly property bool needsMoreSpace: implicitWidth > centeredWidth
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            x: needsMoreSpace ? 25 : (parent.width-width)/2
+                                            width: needsMoreSpace ? Math.max(0,appearanceBadges.x-32) : centeredWidth
                                             elide: Text.ElideRight
                                             objectName: "policeAppearanceHeading"
-                                            text: "警方掌握的外观"
-                                            horizontalAlignment: Text.AlignHCenter
+                                            text: qsTr("警方掌握的外观")
+                                            horizontalAlignment: needsMoreSpace ? Text.AlignLeft : Text.AlignHCenter
                                             color: root.cInkMuted
                                             font.pixelSize: root.pxMeta
                                         }
@@ -2230,7 +2281,7 @@ Item {
                                                     id: threatText
                                                     objectName: "policeThreatLabel"
                                                     anchors.centerIn: parent
-                                                    text: threatPresence.content ? String(threatPresence.content.label) : ""
+                                                    text: root.threatLabel(threatPresence.content)
                                                     color: threatPresence.content ? root.factValueInk(threatPresence.content.updatedAt,false) : root.cInkSecondary
                                                     font.pixelSize: root.pxMeta
                                                 }
@@ -2249,8 +2300,7 @@ Item {
                                                     id: identityText
                                                     objectName: "policeIdentityLabel"
                                                     anchors.centerIn: parent
-                                                    text: root.suspectsObj ? String(root.suspectsObj.label || "身份已确认")
-                                                        : "身份已确认"
+                                                    text: root.suspectLabel(root.suspectsObj) || qsTr("身份已确认")
                                                     color: root.cInkSecondary
                                                     font.pixelSize: Math.max(11, root.pxMeta - 1)
                                                 }
@@ -2318,7 +2368,7 @@ Item {
                                                             text: root.appearanceSubjectLabel(personAppearance.fact)
                                                             horizontalAlignment: Text.AlignHCenter
                                                             color: personAppearance.fact.dyeMarked === true || String(personAppearance.fact.marking || "").indexOf("染料") >= 0 ? root.dyeTitleInk(personAppearance.fact) : root.cInkSecondary
-                                                            Accessible.description: text + (personAppearance.fact.dyeMarked === true ? "，染料包墨迹" : "")
+                                                            Accessible.description: personAppearance.fact.dyeMarked === true ? qsTr("%1，染料包墨迹").arg(text) : text
                                                             font.pixelSize: root.pxMeta
                                                         }
                                                         HudText { objectName: "policeAppearanceAge"; visible: false; text: root.formatAge(personAppearance.updatedAt,false) }
@@ -2428,11 +2478,11 @@ Item {
                                             anchors.centerIn: parent
                                             text: {
                                                 if (!root.suspectsObj) return ""
-                                                if (root.suspectsObj.label) return String(root.suspectsObj.label)
+                                                if (root.suspectsObj.label) return root.suspectLabel(root.suspectsObj)
                                                 switch (root.suspectsObj.state) {
-                                                case "split":      return "⑂ 嫌犯分头行动"
-                                                case "multiple":   return "◈ 多名嫌犯"
-                                                case "identified": return "◈ 身份已确认"
+                                                case "split":      return "⑂ " + qsTr("嫌犯分头行动")
+                                                case "multiple":   return "◈ " + qsTr("多名嫌犯")
+                                                case "identified": return "◈ " + qsTr("身份已确认")
                                                 default:           return ""
                                                 }
                                             }
@@ -2526,7 +2576,7 @@ Item {
                                                     anchors.centerIn: parent
                                                     anchors.alignWhenCentered: false
                                                     width: Math.max(0,Math.min(depChip.retiring ? depChip.width-14 : supportUnits.unitWidth-14,
-                                                        depLabel.implicitWidth+19))
+                                                        Math.ceil(depLabel.implicitWidth)+21))
                                                     spacing: 5
                                                     HudText {
                                                         Layout.alignment: Qt.AlignVCenter
@@ -2688,7 +2738,7 @@ Item {
 
                             HudText {
                                 visible: true
-                                text: majorPresence.content && majorPresence.content.unit === "路障" ? "路障" : "支援"
+                                text: majorPresence.content && majorPresence.content.unit === "路障" ? qsTr("路障") : qsTr("支援")
                                 color: majorEventCard.isCritical ? root.cInkSecondary : root.cInkSecondary
                                 font.pixelSize: Math.max(11, root.pxMeta - 1)
                             }
@@ -2846,7 +2896,7 @@ Item {
         property real minWidth: root.captionMinWidth
         property real maxWidth: root.captionWidthLimit
         property bool ready: false
-        property var presented: ({text:"", role:"", label:"", sourceText:"", showEnglish:false, provisional:false, richHtml:"", key:""})
+        property var presented: ({text:"", role:"", sourceText:"", showEnglish:false, provisional:false, richHtml:"", key:""})
         property var pending: null
         property string switchPhase: "idle"
         property bool roleSwitch: false
@@ -2879,9 +2929,11 @@ Item {
         property real frameWidthTarget: minWidth
         property real frameHeightTarget: 32
         property bool instantSize: true
-        readonly property string badgeText: presented.label || ""
+        readonly property string badgeText: presented.text ? root.speakerLabel(presented.role) : ""
         readonly property int horizontalPadding: 12
-        readonly property real badgeReserve: Math.ceil(Math.max(speakerMetrics.advanceWidth("调度中心"),speakerMetrics.advanceWidth("空中支援")))+24
+        readonly property real badgeReserve: Math.ceil(Math.max(...["dispatcher","officer","air_dispatch","military","air_unit",""]
+            .map(role => speakerMetrics.advanceWidth(root.speakerLabel(role)))))+24
+        onBadgeReserveChanged: Qt.callLater(fitWidth)
         readonly property color channelInk: presented.role === "dispatcher" ? "#E9E0C6"
             : presented.role === "officer" ? "#91B6DF" : presented.role === "air_dispatch" ? "#7FC7D0"
             : presented.role === "military" ? "#AFC49B"
@@ -2891,13 +2943,12 @@ Item {
 
         function snapshot() {
             const c = inputCaption || {}, text = root.captionPlain(c), role = root.captionRole(c)
-            const label = root.captionLabel(role)
             const provisional = c.provisional === true
             let richHtml = root.escapeHtml(text)
             if (provisional) richHtml = c.stableText || c.provisionalText
                 ? "<font color=\""+root.cInkPrimary+"\">"+root.escapeHtml(c.stableText || "")+"</font><font color=\""+root.cInkProvisional+"\">"+root.escapeHtml(c.provisionalText || "")+"</font>"
                 : "<font color=\""+root.cInkProvisional+"\">"+root.escapeHtml(text)+"</font>"
-            const value = {text:text,role:role,label:label,sourceText:String(c.sourceText || ""),
+            const value = {text:text,role:role,sourceText:String(c.sourceText || ""),
                 showEnglish:(root.showSourceText || c.showEnglish === true) && !!c.sourceText,
                 provisional:provisional,richHtml:richHtml,identity:root.captionKey(c)}
             value.key = JSON.stringify([value.identity,text,role,value.sourceText,value.showEnglish,provisional])
@@ -2932,7 +2983,7 @@ Item {
             pending = null; switchPhase = "idle"
             bodyLevel = 1; bodyShiftX = 0; badgeLevel = 1; badgeShiftY = 0
             channelPulse = 0; iconPulse = 0
-            presented = {text:"",role:"",label:"",sourceText:"",showEnglish:false,provisional:false,richHtml:"",key:""}
+            presented = {text:"",role:"",sourceText:"",showEnglish:false,provisional:false,richHtml:"",key:""}
         }
         function resizeFrame() {
             if (!ready || !active || switchPhase === "out") return
@@ -3194,7 +3245,7 @@ Item {
                         anchors.top: channelBadge.bottom
                         anchors.topMargin: 2
                         anchors.horizontalCenter: channelBadge.horizontalCenter
-                        text: "暂定"
+                        text: qsTr("暂定")
                         color: root.cInkMuted
                         font.pixelSize: 11
                     }

@@ -62,9 +62,9 @@ Item {
     readonly property string translation: caption ? String(caption.translation || "") : ""
     readonly property string primary: displayMode === 1 ? original : translation.trim() ? translation : original
     readonly property string secondary: displayMode === 2 && translation.trim() && original.trim() && original !== translation ? original : ""
-    readonly property string prefix: caption && caption.source === "radio" ? "电台："
-        : caption && caption.source === "podcast" ? "播客："
-        : caption && caption.source === "npc" ? "路人：" : ""
+    readonly property string prefix: caption && caption.source === "radio" ? qsTr("电台：")
+        : caption && caption.source === "podcast" ? qsTr("播客：")
+        : caption && caption.source === "npc" ? qsTr("路人：") : ""
     readonly property rect baseBand: {
         if (placement) {
             return Qt.rect(videoRect.x + placement.x*videoRect.width, videoRect.y + placement.y*videoRect.height,
