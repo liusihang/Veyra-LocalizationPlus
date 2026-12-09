@@ -35,7 +35,7 @@ Item {
     // Maximum occupied areas, including padding, at the 1920×1080 reference size.
     readonly property var hudFootprints: ({
         dialogue: [840, 128], npc: [840, 128], lyrics: [396, 420],
-        policeStatus: [300, 568], policeRadio: [500, 324]
+        policeStatus: [300, 568], policeRadio: [620, 324]
     })
     readonly property var bottomLyricsFootprint: [840, 96]
     readonly property var placements: normalizedPlacements(customLayout)

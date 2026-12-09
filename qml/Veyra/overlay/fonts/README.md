@@ -11,6 +11,10 @@
   See `OFL-RobotoCondensed.txt`
   (from the [Google Fonts distribution](https://github.com/google/fonts/blob/69d0549e8fc7ad72e1531734c81237be401ec4fd/ofl/robotocondensed/OFL.txt)).
 
-Both fonts use the SIL Open Font License 1.1. Keep the license files with the
+- `SpoqaHanSansNeo-Regular.ttf`, `SpoqaHanSansNeo-Medium.ttf` and
+  `SpoqaHanSansNeo-Bold.ttf`: the original font files in the Korean v1.1 HUD
+  patch. See the bundled `OFL-SpoqaHanSansNeo.txt`.
+
+These fonts use the SIL Open Font License 1.1. Keep the license files with the
 fonts in the independent `GameSub/ui` package. The player does not install them
 as system fonts.

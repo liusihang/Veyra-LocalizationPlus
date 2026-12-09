@@ -1471,20 +1471,6 @@
    "tr": "%1, birincil %2, alternatif %3"
   },
   {
-   "zh": "%1，染料包墨迹",
-   "src": "qml/overlay/PoliceChannelOverlay.qml",
-   "zh-TW": "%1，染料包墨跡",
-   "en": "%1, dye pack stains",
-   "ja": "%1、染料パックの跡",
-   "ko": "%1, 염료팩 자국",
-   "es": "%1, manchas del paquete de tinta",
-   "fr": "%1, traces de liasse piégée",
-   "de": "%1, Farbspuren vom Farbpaket",
-   "pt-BR": "%1, manchas do pacote de tinta",
-   "ru": "%1, следы красящего пакета",
-   "tr": "%1, boya paketi izi"
-  },
-  {
    "zh": "%1：无法加载，%2",
    "src": "src/ui/GameSubController.cpp",
    "zh-TW": "%1：無法載入，%2",
@@ -23760,15 +23746,15 @@
    "tr": "Şüpheli B"
   },
   {
-   "zh": "嫌犯分头行动",
+   "zh": "嫌犯分散",
    "src": "qml/overlay/PoliceChannelOverlay.qml",
-   "zh-TW": "嫌犯分頭行動",
+   "zh-TW": "嫌犯分散",
    "en": "Suspects split up",
-   "ja": "容疑者が別行動",
+   "ja": "容疑者が分散",
    "ko": "용의자 분산 이동",
-   "es": "Los sospechosos se separaron",
-   "fr": "Suspects séparés",
-   "de": "Verdächtige haben sich getrennt",
+   "es": "Sospechosos separados",
+   "fr": "Suspects dispersés",
+   "de": "Verdächtige getrennt",
    "pt-BR": "Suspeitos se separaram",
    "ru": "Подозреваемые разделились",
    "tr": "Şüpheliler ayrıldı"
@@ -57277,20 +57263,6 @@
    "tr": "polis bilgi veritabanı"
   },
   {
-   "zh": "警方已确认身份",
-   "src": "qml/overlay/PoliceChannelOverlay.qml",
-   "zh-TW": "警方已確認身分",
-   "en": "Police confirmed identity",
-   "ja": "警察が身元を確認",
-   "ko": "경찰이 신원 확인",
-   "es": "La policía confirmó la identidad",
-   "fr": "Identité confirmée par la police",
-   "de": "Polizei hat Identität bestätigt",
-   "pt-BR": "A polícia confirmou a identidade",
-   "ru": "Полиция подтвердила личность",
-   "tr": "Polis kimliği doğruladı"
-  },
-  {
    "zh": "警方掌握的外观",
    "src": "qml/overlay/PoliceChannelOverlay.qml",
    "zh-TW": "警方掌握的外觀",
@@ -63239,6 +63211,21 @@
    "pt-BR": "Repetições consecutivas ≥3 atualizações: %1",
    "ru": "Повторы ≥3 обновлений подряд: %1",
    "tr": "≥3 yenileme üst üste tekrar: %1"
+  },
+  {
+   "zh": "追捕",
+   "ctx": "韩版警情短标签",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "追捕",
+   "en": "Pursuit",
+   "ja": "追跡",
+   "ko": "추격",
+   "es": "Persecución",
+   "fr": "Poursuite",
+   "de": "Verfolgung",
+   "pt-BR": "Perseguição",
+   "ru": "Погоня",
+   "tr": "Takip"
   },
   {
    "zh": "追踪",

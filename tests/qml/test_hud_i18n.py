@@ -102,7 +102,8 @@ Window {
                          "kind": "known", "role": "police_destination", "updatedAt": 95},
             "threat": {"label": "可能持械", "certainty": "possible", "updatedAt": 96},
             "appearances": [{"subjectId": "lucia_caminos", "identityConfirmed": True,
-                             "name": "露西娅·卡米诺斯", "description": "Light jacket", "updatedAt": 96}],
+                             "name": "露西娅·卡米诺斯", "description": "Light jacket", "updatedAt": 96},
+                            {"subjectId": "suspect_b", "description": "Blue trousers", "updatedAt": 98}],
             "deployments": [{"unit": "空中单位", "stage": "en_route", "updatedAt": 96}],
         }
         assert hud.setProperty("hudState", dict(
@@ -134,7 +135,7 @@ Window {
             assert properties(police, "policeVisualAge") == [age], case
             assert set(properties(police, "policeCaptionBadgeLabel")) == {x + ":" for x in badges}, case
             assert properties(police, "policeDeploymentLabel") == [deployment], case
-            for name in ("policeVisualHeadline", "policeAppearanceHeading", "policeDeploymentLabel"):
+            for name in ("policeVisualHeadline", "policeWantedBadgeLabel", "policeAppearanceSubject", "policeDeploymentLabel"):
                 item = next(x for x in descendants(police) if x.objectName() == name and x.isVisible())
                 assert not item.property("truncated"), (case, name, item.property("text"),
                                                        item.width(), item.implicitWidth())
@@ -145,10 +146,20 @@ Window {
                 "앞쪽을 확인하세요.", "快到路口了。", "目标仍在视野内。"}, case
             play_area = QRectF(0, 0, 1920, 1080)
             card = win.findChild(QQuickItem, "policeStatusCard")
-            assert bounds(card).width() <= 300 and play_area.contains(bounds(card)), case
-            assert all(300 <= p.width() <= 500 and play_area.contains(bounds(p)) for p in plates), case
+            panel = win.findChild(QQuickItem, "policeStatusPanel")
+            assert bounds(card).width() == 300 and play_area.contains(bounds(card)), case
+            assert panel.property("radius") == 0 and abs(panel.property("color").alphaF() - .55) < .003, case
+            assert "spoqa" in police.property("uiFont").lower(), case
+            assert all(0 < p.width() <= 620 and play_area.contains(bounds(p)) for p in plates), case
+            assert min(p.width() for p in plates) < 300, case
+            people = [x for x in descendants(police) if x.objectName()=="policeAppearanceRow" and x.isVisible()]
+            assert len(people) == 2 and bounds(people[0]).bottom() < bounds(people[1]).top(), case
+            icons = [p.findChild(QQuickItem, "policeCaptionSpeakerIcon") for p in plates]
+            assert {i.property("name") for i in icons} == {"speaker-dispatcher", "speaker-military", "speaker-air-unit"}, case
+            assert all(i.property("assetReady") for i in icons), case
             stack = sorted(plates, key=lambda x: bounds(x).top())
             assert all(not bounds(a).intersects(bounds(b)) for a, b in zip(stack, stack[1:])), case
+            assert [p.opacity() for p in stack] == [.5, .5, 1], case
             assert win.grabWindow().save(str(out / f"{locale}-{corner}.png")), case
         if locale != "zh-CN":
             app.removeTranslator(translator)

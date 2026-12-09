@@ -108,7 +108,8 @@ Window {
         if key == "lyrics":
             cases = [("left", 100, X, Y), ("right", 100, 1344, Y), ("bottom", 100, 480, 720)]
         elif key == "policeRadio":
-            cases = [("left", 100, X, Y), ("right", 100, 1344, Y), ("rightBottom", 100, 1344, 532)]
+            right = WIDTH - sizes[key][0] - 32
+            cases = [("left", 100, X, Y), ("right", 100, right, Y), ("rightBottom", 100, right, 532)]
         elif key == "policeStatus":
             cases = [("left", 100, X, Y), ("rightBottom", 100, 1344, 400)]
         else:

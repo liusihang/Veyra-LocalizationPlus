@@ -52,21 +52,22 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
             apply([one,two])
             check(prefix+'dispatcher and officer both reach separate production plates',len(live())==2 and {val(x,'presented')['role'] for x in live()}=={'officer','dispatcher'})
             a1,a2=plate('officer-one'),plate('dispatcher-two')
-            check(prefix+'two records have independent frames within 300-500px',all(300<=x.width()<=500 for x in live()) and frames[id(a1)]!=frames[id(a2)])
+            check(prefix+'two independent frames hug their own text',min(a1.width(),a2.width())<300
+                  and 0<min(a1.width(),a2.width())<max(a1.width(),a2.width())<=620 and frames[id(a1)]!=frames[id(a2)])
             bounds=sorted([rect(x) for x in live()],key=lambda r:r.y())
-            check(prefix+'radio frames do not overlap and have an 8px gap',abs(bounds[1].top()-bounds[0].bottom()-8)<.1)
+            check(prefix+'radio frames do not overlap and have a 4px gap',abs(bounds[1].top()-bounds[0].bottom()-4)<.1)
             check(prefix+'the newest line is fully lit below older speech',
-                  rect(a1).top()>rect(a2).top() and abs(val(a1,'contentLevel')-1)<.01 and abs(val(a2,'contentLevel')-.5)<.01)
+                  rect(a1).top()>rect(a2).top() and abs(a1.opacity()-1)<.01 and abs(a2.opacity()-.5)<.01)
             check(prefix+'both maintain the 32px side margin',all(abs((r.left() if corner=='topLeft' else 1920-r.right())-32)<.1 for r in bounds))
             card=w.findChild(QQuickItem,'policeStatusCard')
             if mode:
                 check(prefix+'radio stack grows outward from status card',bounds[0].top()>=rect(card).bottom()+7.5 if corner=='topLeft' else bounds[-1].bottom()<=rect(card).top()-7.5)
             else:
-                check(prefix+'simple mode retains its original vertical safety boundary',abs(bounds[0].top()-140)<.1 if corner=='topLeft' else abs(bounds[-1].bottom()-972)<.1)
+                check(prefix+'simple mode retains the Korean vertical safety boundary',abs(bounds[0].top()-140)<.1 if corner=='topLeft' else abs(bounds[-1].bottom()-948)<.1)
             for x in live():
                 zh,en=ticks[id(x)],english[id(x)]
                 check(prefix+val(x,'presented')['role']+' has Chinese above smaller English without wrapping',
-                    en.isVisible() and zh.y()+zh.height()<en.y() and val(en,'font').pixelSize()<val(zh,'font').pixelSize()
+                    en.isVisible() and zh.y()+zh.height()<=en.y()+.02 and val(en,'font').pixelSize()<val(zh,'font').pixelSize()
                     and val(zh.findChild(QObject,'policeCaptionPrimaryLine'),'lineCount')==1
                     and val(en.findChild(QObject,'policeCaptionSourceLine'),'lineCount')==1)
             two_officer=cue('officer-two','officer','我正在后方跟进。','I am following behind.')
@@ -84,7 +85,7 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
         apply([],policePosition=corner,policeDisplayMode=1,policeStatus=report,reducedMotion=True)
         apply([long1,long2]);apply(reducedMotion=False,wait=1800)
         p1,p2=plate('long-one'),plate('long-two');t1,t2=ticks[id(p1)],ticks[id(p2)];old=(val(t1,'offset'),val(t2,'offset'))
-        check(corner+' both long captions scroll independently',old[0]>0 and old[1]>0 and p1.width()==p2.width()==500)
+        check(corner+' both long captions scroll independently',old[0]>0 and old[1]>0 and p1.width()==p2.width()==620)
         apply([long2,long1],wait=160)
         check(corner+' reordered records preserve instances and both scroll positions',plate('long-one')==p1 and plate('long-two')==p2 and val(t1,'offset')>old[0] and val(t2,'offset')>old[1])
         before=val(t2,'offset');apply([dict(long1,translation='请保持车距。'),long2],wait=260)
@@ -105,6 +106,8 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
     support=dict(deployments=[dict(unit='空中单位',stage='on_scene',assetId='dispatcher-two',updatedAt=99)])
     apply([one,two],policeStatus=support,timeSeconds=118)
     check('matching second caption extends its own support fact',val(police,'deploymentHoldUntil').get('空中单位:99',0)>=123)
+    check('only the matching confirmed support line is replaced by the authored board row',
+          len(live())==1 and plate('officer-one') in live())
     third=cue('third','officer');fourth=cue('fourth','dispatcher')
     def order():
         return [json.loads(val(x,'presented')['identity'])[0] for x in sorted(live(),key=lambda x:rect(x).y())]
@@ -157,7 +160,7 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
                 abs(rect(x).left()-video.left()-32*scale)<.1 if corner=='topLeft' else
                 abs(video.right()-rect(x).right()-32*scale)<.1 for x in live()))
             bounds=sorted([rect(x) for x in live()],key=lambda r:r.y())
-            check(corner+' dual stack retains scaled gap '+str(video.getRect()),abs(bounds[1].top()-bounds[0].bottom()-8*scale)<.1)
+            check(corner+' dual stack retains scaled gap '+str(video.getRect()),abs(bounds[1].top()-bounds[0].bottom()-4*scale)<.1)
     w.setWidth(1920);w.setHeight(1080)
     apply(layout=None)
     layer=w.findChild(QObject,'videoOverlayLayer')
@@ -168,8 +171,8 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
         check('version source switch restores both records without merging officer roles',len(live())==2)
     apply([],position='belowOfficial',policeStatus=None)
     check('reduced motion clears both captions immediately',not shown() and not val(h,'hasContent'))
-    check('status and radio use the same high contrast backing',
-          abs(val(police,'cPlateBg').alphaF()-.87)<.003 and val(police,'cPlateBg')==val(police,'cCaptionBg'))
+    check('status and radio preserve the Korean scrim alpha',
+          abs(val(police,'cPlateBg').alphaF()-.55)<.003 and val(police,'cPlateBg')==val(police,'cCaptionBg'))
     check('no QML warnings',not warnings)
     result=dict(success=True,checks=checks,warnings=warnings)
     (a.out_dir/'result.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')

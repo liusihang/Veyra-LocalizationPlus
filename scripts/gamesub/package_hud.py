@@ -12,13 +12,16 @@ QML_FILES = ('Hud.qml', 'VideoOverlayLayer.qml', 'GameSubCaption.qml', 'PoliceCh
 HUD_PREVIEWS = ('dialogue', 'npc', 'lyrics', 'policeStatus', 'policeRadio')
 HUD_FONTS = ('SourceHanSansSC-Regular.otf', 'SourceHanSansSC-Medium.otf',
              'RobotoCondensed-Regular.ttf', 'RobotoCondensed-Italic.ttf', 'RobotoCondensed-Medium.ttf',
-             'OFL-SourceHanSans.txt', 'OFL-RobotoCondensed.txt', 'README.md')
+             'OFL-SourceHanSans.txt', 'OFL-RobotoCondensed.txt', 'README.md',
+             'SpoqaHanSansNeo-Regular.ttf', 'SpoqaHanSansNeo-Medium.ttf',
+             'SpoqaHanSansNeo-Bold.ttf', 'OFL-SpoqaHanSansNeo.txt')
 
 
 def hud_files():
     files = {name: QML / name for name in QML_FILES}
     files['hud-layout-editor.html'] = QML / 'hud-layout-editor.html'
     files.update({f'fonts/{name}': QML / 'fonts' / name for name in HUD_FONTS})
+    files.update({f'icons/{path.name}': path for path in sorted((QML / 'icons').glob('*.svg'))})
     files['hud-preview/bounds.js'] = QML / 'hud-preview' / 'bounds.js'
     for key in HUD_PREVIEWS:
         for width in range(50, 151, 5) if key in ('dialogue', 'npc') else (100,):
