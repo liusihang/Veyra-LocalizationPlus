@@ -12,6 +12,7 @@ from tempfile import TemporaryDirectory
 import zlib
 
 DISTRIBUTION = '.distribution'
+RECOGNITION = 'recognition'
 REQUEST = 'prepare-needed.txt'
 READY = 'prepare-ready.txt'
 RECIPE = 'recipe.json'
@@ -20,10 +21,11 @@ BLOCK_TRACKS = 256
 HASH_BITS = 20
 HASHES = 1 << HASH_BITS
 RECORD = struct.Struct('<I')
-PREFIXES = ('police/unified.', 'police/dispatch.', 'police/officers.', 'police/supplement.', 'npc/')
-SQLITE_FILES = ('police/unified.tracks.sqlite', 'police/unified.subtitles.zh-Hans.sqlite',
-                'police/dispatch.tracks.sqlite', 'police/dispatch.subtitles.zh-Hans.sqlite',
-                'police/police-metadata.sqlite')
+_FLAT_PREFIXES = ('police/unified.', 'police/dispatch.', 'police/officers.', 'police/supplement.', 'npc/')
+PREFIXES = (*_FLAT_PREFIXES, *(f'{RECOGNITION}/{prefix}' for prefix in _FLAT_PREFIXES))
+_POLICE_SQLITE = ('police/unified.tracks.sqlite', 'police/dispatch.tracks.sqlite', 'police/police-metadata.sqlite')
+SQLITE_FILES = (*_POLICE_SQLITE, 'police/unified.subtitles.zh-Hans.sqlite', 'police/dispatch.subtitles.zh-Hans.sqlite',
+                *(f'{RECOGNITION}/{name}' for name in _POLICE_SQLITE))
 TRACK = ('track-postings.index.json', 'track-postings.offsets.npy', 'track-postings.packed.npy')
 CANDIDATE = ('postings.index.json', 'postings.counts.npy', 'postings.offsets.npy', 'postings.packed.npy')
 POSTING_FILES = TRACK + CANDIDATE
@@ -38,6 +40,12 @@ def plain(path, *, directory=False):
             or not (stat.S_ISDIR(mode.st_mode) if directory else stat.S_ISREG(mode.st_mode))):
         raise ValueError(f'Unexpected resource path: {path}')
     return path
+
+
+def plain_parent(root, relative):
+    """Validate all parents of an asset, including the shared resource directory."""
+    for part in Path(relative).parent.parts:
+        root = plain(root/part, directory=True)
 
 
 def file_spec(path):
@@ -138,9 +146,9 @@ def rebuild_candidate(packed, by_track, meta, output, prefix):
 
 def restore_postings(payload, scratch, prefix, spec):
     import numpy as np
-    parent = Path(prefix).parent if prefix != 'npc/' else Path('npc')
-    plain(payload/parent, directory=True)
-    (scratch/parent).mkdir(exist_ok=True)
+    parent = Path(prefix+DELTA).parent
+    plain_parent(payload, prefix+DELTA)
+    (scratch/parent).mkdir(parents=True, exist_ok=True)
     blob = payload/(prefix+DELTA)
     verify(blob, spec['blob'])
     for name in COPIED:
@@ -162,8 +170,8 @@ def restore_postings(payload, scratch, prefix, spec):
 
 def restore_sqlite(payload, scratch, name, spec):
     import zstandard
-    plain(payload/'police', directory=True)
-    (scratch/'police').mkdir(exist_ok=True)
+    plain_parent(payload, name)
+    (scratch/Path(name).parent).mkdir(parents=True, exist_ok=True)
     source = payload/(name+'.zst')
     verify(source, spec['blob'])
     remaining = spec['file']['bytes']
@@ -206,7 +214,7 @@ def prepare(root):
     existing = set()
     for name,spec in outputs.items():
         dst = root/name
-        plain(dst.parent, directory=True)
+        plain_parent(root, name)
         try:
             verify(dst, spec)
         except FileNotFoundError:

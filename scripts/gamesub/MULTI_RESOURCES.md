@@ -1,8 +1,8 @@
-# Multiple subtitle resources
+# Veyra-LocalizationPlus subtitle resource architecture
 
-The sidecar accepts `--resources GameSub/resources.json --language zh-Hans veyra-worker`. GameSubController selects this manifest when present and retains legacy single-library selection otherwise. See resources.example.json for the combined player manifest with one police_unified entry.
+The sidecar accepts `--resources GameSub/resources.json --language zh-Hans veyra-worker`. `GameSubController` selects this manifest when present and retains legacy single-library selection otherwise. See `resources.example.json` for a four-channel recognition manifest that discovers separate language packs.
 
-To install a community language pack, use **Settings → GameSub → Open folder** and extract `pack.<locale>.zip` into its `languages` directory. The ZIP already includes the locale directory: for example, the radio database should land at `GameSub/languages/es-419/radio.sqlite`. Select the language under **Subtitle language pack**. **Refresh** reloads the selected pack after it is replaced. The fingerprint databases and `resources.json` do not need to be edited.
+To install a language pack, open the game subtitle settings, click **Open folder**, and extract `pack.<locale>.zip` into its `languages` directory. The ZIP already includes the locale directory: for example, the radio database should land at `GameSub/languages/zh-Hans/radio.sqlite`. Select the language under **Subtitle language pack**. **Refresh** reloads the selected pack after it is replaced. The fingerprint databases and `resources.json` do not need to be edited.
 
 For each resource, the worker checks the selected locale and its parent tags. For each tag, it tries the user language pack first, then bundled packs and the matching manifest entry. A pack's resource, language, and audio revision must match. If a pack cannot be used, the worker tries the next option; for non-Chinese languages, a channel without a compatible translation uses the original captions from its default database.
 
@@ -10,7 +10,7 @@ Each resource owns its library connection, tracker, presentation state and one p
 
 Publish new files into versioned directories, validate their resource_id/audio_revision, then atomically replace the manifest with revised paths/revision. Only changed modules restart. Disabled modules need no files. Optional failures emit resource_error and healthy channels continue. All-module failure emits error. Manifest reload is checked once per second.
 
-Subtitle packs use subtitle_cue(audio_id,a,b,src,zh,speaker). Fingerprint metadata and language metadata must agree on resource_id/audio_revision. No language conversion is performed at runtime. The example has explicit simplified fallback.
+Subtitle packs use `subtitle_cue(audio_id,a,b,src,zh,speaker)`. Fingerprint metadata and language metadata must agree on `resource_id` and `audio_revision`. Existing manifests can still specify a default subtitle database. A recognition-only pack leaves subtitles to separately installed language packs.
 
 NPC resources can additionally bind `conversations`, a small versioned JSON catalog with the same resource_id/audio_revision. The catalog derives numbered topic/role slots from decoded game configuration and maps existing audio IDs to context and voice. Analysis playlist pairings and their artificial splice gaps are not runtime timing evidence. Publish the catalog in a new directory and change only the NPC revision/path; fingerprint and subtitle files stay reusable.
 
@@ -84,7 +84,9 @@ The r4 deployment and Windows-runtime paragraphs above are dated records of that
 
 The common `stage_runtime.py` declares the existing r4 Numba 0.68.1 and llvmlite 0.50.0 pins as Windows wheel dependencies for both player versions. The optional `--opus-dll` and `--opus-license` must be supplied together for development with original audio; packaged police templates do not need them for matching. The script copies the DLL beside `GameSub/runtime/python.exe` and its matching license under `GameSub/licenses/`.
 
-Use `stage_runtime.py --resources SOURCE.json` to assemble the player with resources, or `stage_gamesub_resources.py --resources SOURCE.json --output /path/to/GameSub` for a resource-only stage. `resources.json` points directly to files under `GameSub/police`, `GameSub/music`, `GameSub/npc`, and `GameSub/radio`. Police library names are file prefixes, and revisions are recorded in the manifest. The loader also accepts the earlier directory paths, so existing installs can keep their current manifest. Staging refuses to overwrite an existing set of resources.
+Use `stage_runtime.py --resources SOURCE.json` to assemble the player with resources, or `stage_gamesub_resources.py --resources SOURCE.json --output /path/to/GameSub --recognition-only` to stage a separate recognition package. Use source databases that already keep fingerprints and subtitles in separate files. The recognition package writes `GameSub/resources.json` and places the four libraries in `GameSub/recognition/{radio,music,npc,police}/`. Omitting `--recognition-only` also stages subtitle files referenced by the source manifest. They use `languages/<locale>/<resource_id>.bundled.sqlite` so a separately installed pack can take precedence without overwriting them. Bundled subtitle files without a declared locale stay under `languages/_legacy/`.
+
+The loader resolves resource paths relative to `resources.json`, so old manifests and their existing directories stay usable. Staging refuses to overwrite an existing resource set. A recognition-only stage leaves preinstalled language packs alone.
 
 ### Optional compact download with first-launch preparation
 
