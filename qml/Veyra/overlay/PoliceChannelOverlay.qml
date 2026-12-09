@@ -56,6 +56,7 @@ Item {
         : radioPosition === "bottomRight" || radioPosition === "aboveMinimap" || relocateCaptionAboveNative
     readonly property bool radioMirrored: radioAlignRight && radioAnchoredBelow
     property bool showSourceText: false     // Optional English original, OFF by default
+    property int radioSizePreset: 1        // Small / medium / large
     property real factExpireSec: 45         // Brightness threshold; backend facts remain intact
     property real statusIdleTimeoutSec: 30 // Entire detail card exits after no fact updates
     property real majorEventDurationSec: 6.5
@@ -289,13 +290,15 @@ Item {
     readonly property bool hasVideoArea: hudScale > 0
     readonly property string layoutMode: "proportional"
     // AFTER v4 type scale: headline 13 Bold, facts 13 Medium, meta 12, age 11,
-    // radio speaker + line 18 Medium (same size), source 14 Regular @0.55.
+    // Custom layouts were authored at 18/14 px and retain that scale.
+    // The status board uses its own sizes.
     readonly property int pxHeadline: 13
     readonly property int pxBody: 13
     readonly property int pxMeta: 12
     readonly property int pxAge: 11
-    readonly property int pxCaption: 18
-    readonly property int pxSource: 14
+    readonly property int radioSizeIndex: radioPlacement ? 0 : Math.max(0, Math.min(2, radioSizePreset))
+    readonly property int pxCaption: [18,20,23][radioSizeIndex]
+    readonly property int pxSource: [14,16,18][radioSizeIndex]
     readonly property int clueIconSize: 20
     readonly property int clueGap: 8
     readonly property int sectionGap: 16
@@ -2916,6 +2919,10 @@ Item {
         property bool instantSize: true
         readonly property string badgeText: presented.text ? root.speakerLabel(presented.role) : ""
         onBadgeReserveChanged: Qt.callLater(fitWidth)
+        Connections {
+            target: root
+            function onRadioSizeIndexChanged() { Qt.callLater(plate.fitWidth) }
+        }
         readonly property int horizontalPadding: 10
         readonly property int rightPadding: 12
         function speakerWidth(label) { return label ? Math.ceil(speakerMetrics.advanceWidth(label + ":")*root.subtitleStretch) + root.clueIconSize + 5 : 0 }

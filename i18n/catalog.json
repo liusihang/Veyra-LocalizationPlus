@@ -9549,6 +9549,20 @@
    "tr": "Piksel formatı, seçilen çözünürlük ve kare hızında kullanılabilen seçenekleri listeler. Yaygın formatların taşıdıkları şunlardır."
   },
   {
+   "zh": "一起调整警频译文、原文和说话人标签的字号，不影响警情卡。",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "一起調整警頻譯文、原文和說話者標籤的字級，不影響警情卡。",
+   "en": "Changes the size of the translation, original text, and speaker labels together. The police status panel is unaffected.",
+   "ja": "警察無線の翻訳、原文、話者ラベルのサイズをまとめて変更します。警察状況パネルには影響しません。",
+   "ko": "경찰 무전의 번역문, 원문, 화자 표시의 크기를 함께 조절합니다. 경찰 상황 패널에는 영향을 주지 않습니다.",
+   "es": "Cambia a la vez el tamaño de la traducción, el texto original y las etiquetas de los hablantes. El panel policial no cambia.",
+   "fr": "Modifie ensemble la taille de la traduction, du texte original et des noms des intervenants. Le panneau de police ne change pas.",
+   "de": "Ändert die Schriftgröße von Übersetzung, Originaltext und Sprecherlabels gemeinsam. Die Polizeistatusanzeige bleibt unverändert.",
+   "pt-BR": "Ajusta de uma vez o tamanho da tradução, do texto original e dos rótulos dos falantes. O painel policial não muda.",
+   "ru": "Меняет размер перевода, оригинала и подписей говорящих. Панель полицейской обстановки не меняется.",
+   "tr": "Çevirinin, özgün metnin ve konuşan etiketlerinin boyutunu birlikte değiştirir. Polis durum paneli etkilenmez."
+  },
+  {
    "zh": "一键保流畅：关闭补帧",
    "src": "src/ui/bridge/FrameGeneration.cpp",
    "zh-TW": "一鍵保流暢：關閉補幀",
@@ -57359,6 +57373,20 @@
    "pt-BR": "Rádio policial",
    "ru": "Полицейское радио",
    "tr": "Polis telsizi"
+  },
+  {
+   "zh": "警频字幕字号",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "警頻字幕字級",
+   "en": "Police radio subtitle size",
+   "ja": "警察無線の字幕サイズ",
+   "ko": "경찰 무전 자막 크기",
+   "es": "Tamaño de subtítulos de radio policial",
+   "fr": "Taille des sous-titres de la radio de police",
+   "de": "Schriftgröße für Polizeifunk-Untertitel",
+   "pt-BR": "Tamanho das legendas do rádio policial",
+   "ru": "Размер субтитров полицейской рации",
+   "tr": "Polis telsizi altyazı boyutu"
   },
   {
    "zh": "让主机切换到串流分辨率",

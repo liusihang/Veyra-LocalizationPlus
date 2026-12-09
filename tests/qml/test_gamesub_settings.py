@@ -425,7 +425,15 @@ Window {
     custom_hud = sec.findChild(QQuickItem, 'set-gamesub-custom-hud')
     layout_row = sec.findChild(QQuickItem, 'gamesub-hud-layout-row')
     preset_widgets = [sec.findChild(QQuickItem, 'set-gamesub-' + name) for name in (
-        'size', 'position', 'lyrics-size', 'lyrics-position', 'police-radio-position', 'police-status-position')]
+        'size', 'position', 'lyrics-size', 'lyrics-position', 'police-radio-position', 'police-status-position',
+        'police-radio-size')]
+    police_radio_size = preset_widgets[-1]
+    check('police radio size defaults to medium', val(police_radio_size, 'current') == '1')
+    engine.newQObject(police_radio_size).property('picked').call([QJSValue('2')])
+    settle()
+    check('police radio size changes its own preference only',
+          bridge.preferences.get('gameSubPoliceRadioSize') == 2 and val(police_radio_size, 'current') == '2'
+          and bridge.preferences.get('gameSubSize') is None and bridge.preferences.get('gameSubLyricsSize') is None)
     check('without a valid layout, the switch is off and presets stay available',
           not custom_hud.isEnabled() and not val(custom_hud, 'checked')
           and all(widget.isEnabled() for widget in preset_widgets)
@@ -448,7 +456,7 @@ Window {
     check('turning off custom mode preserves the previously saved presets',
           not val(custom_hud, 'checked') and all(widget.isEnabled() for widget in preset_widgets)
           and bridge.preferences == {**saved_presets, 'gameSubCustomHudEnabled': 0}
-          and val(preset_widgets[2], 'current') == '2')
+          and val(preset_widgets[2], 'current') == '2' and val(police_radio_size, 'current') == '2')
     click_item(custom_hud)
     bridge.hud_config = {}
     bridge.hudConfigChanged.emit()
@@ -466,7 +474,7 @@ Window {
         'gamesub-radio-enabled-row', 'gamesub-size-row', 'gamesub-position-row',
         'gamesub-npc-enabled-row', 'npc-subtitle-mode-row',
         'gamesub-lyrics-enabled-row', 'gamesub-lyrics-size-row', 'gamesub-lyrics-position-row',
-        'gamesub-police-enabled-row', 'gamesub-police-display-row',
+        'gamesub-police-enabled-row', 'gamesub-police-display-row', 'gamesub-police-radio-size-row',
         'gamesub-police-radio-position-row', 'gamesub-police-status-position-row',
     ]
     for row_name in row_names:
@@ -544,7 +552,8 @@ Window {
     check('lyrics size dims when music is off', not lyrics_size_row.isEnabled())
     click_item(police_sw)
     check('police toggle writes gameSubPoliceEnabled=0', bridge.preferences.get('gameSubPoliceEnabled') == 0 and not val(police_sw, 'checked'))
-    check('police display dims when police is off', not police_display_row.isEnabled())
+    check('police display and subtitle size dim when police is off',
+          not police_display_row.isEnabled() and not police_radio_size.isEnabled())
 
     radio_preset = sec.findChild(QQuickItem, 'set-gamesub-police-radio-position')
     card_preset = sec.findChild(QQuickItem, 'set-gamesub-police-status-position')
@@ -619,15 +628,16 @@ Window {
     check('musicEnabled=False blocks standalone music caption too',
           not val(radio_item, 'captionVisible') and not val(hud, 'hasContent'))
 
-    # Police switch off hides caption, status card, and support notice; re-enabling restores timestamps.
+    # The Korean board displays deployments as rows rather than a separate notice.
+    # Disabling police hides the board; re-enabling restores the original time.
     set_hud(caption=dict(visible=True, channels=[police_ch]), policeStatus=police_status, policeEnabled=False)
-    check('policeEnabled=False hides police caption, status, and alert',
+    check('policeEnabled=False hides police caption, status, and deployments',
           not val(police_item, 'captionVisible') and not val(police_item, 'hasAnyStatus')
-          and val(police_item, 'supportNotice') is None and not val(hud, 'hasContent'))
+          and not val(police_item, 'deploymentItems') and not val(hud, 'hasContent'))
     set_hud(caption=dict(visible=True, channels=[police_ch]), policeStatus=police_status, policeEnabled=True)
     check('policeEnabled=True restores police caption and original timestamps',
           val(police_item, 'captionVisible') and val(police_item, 'hasAnyStatus')
-          and val(police_item, 'supportNotice')['updatedAt'] == 15)
+          and any(item['unit']=='路障' and item['updatedAt']==15 for item in val(police_item, 'deploymentItems')))
 
     check('no QML warnings', not warnings)
     result = dict(success=True, qt=qVersion(), checks=checks, passed=len(checks), warnings=warnings)

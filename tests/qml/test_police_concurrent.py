@@ -169,6 +169,38 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
         check('version source switch hides both records and status together',not live() and not val(h,'hasContent'))
         apply(policeEnabled=True)
         check('version source switch restores both records without merging officer roles',len(live())==2)
+    card=w.findChild(QQuickItem,'policeStatusCard')
+    headline=card.findChild(QQuickItem,'policeVisualHeadline')
+    for corner in ('topLeft','bottomRight'):
+        apply([one,two,dict(third,updatedAt=99)],timeSeconds=100,policeStatus=report,policeDisplayMode=1,
+              policeLanguageMode=2,policePosition=corner,position='belowOfficial',policeRadioSize=0)
+        line=plate('officer-one')
+        badge=line.findChild(QQuickItem,'policeCaptionBadgeLabel')
+        sizes=[]
+        for preset,main,source in ((0,18,14),(1,20,16),(2,23,18),(1,20,16)):
+            apply(policeRadioSize=preset)
+            check(f'{corner} preset {preset} scales both languages and the speaker label',
+                  plate('officer-one')==line and len(live())==3
+                  and val(ticks[id(line)],'font').pixelSize()==main
+                  and english[id(line)].isVisible() and val(english[id(line)],'font').pixelSize()==source
+                  and val(badge,'font').pixelSize()==main)
+            boxes=sorted([rect(p) for p in live()],key=lambda r:r.top())
+            check(f'{corner} preset {preset} keeps all three radio lines clear of each other and the board',
+                  all(a.bottom()+3.9<=b.top() for a,b in zip(boxes,boxes[1:]))
+                  and all(not box.intersects(rect(card)) for box in boxes)
+                  and val(headline,'font').pixelSize()==13)
+            sizes.append((line.width(),line.height()))
+            if corner=='topLeft':
+                w.grabWindow().save(str(a.out_dir/f'police-radio-size-{preset}.png'))
+        check(corner+' the fitted bilingual plate grows in both dimensions and returns to medium',
+              all(a<b<c and b==d for a,b,c,d in zip(*sizes)))
+    custom=dict(version=1,modules=dict(policeRadio=dict(x=.2,y=.2,scale=1.5)))
+    apply(customLayout=custom,policeRadioSize=2)
+    check('custom placement still scales the original 18/14 px baseline',
+          val(police,'pxCaption')==18 and val(police,'pxSource')==14
+          and abs(rect(plate('officer-one')).height()/plate('officer-one').height()-1.5)<.01)
+    apply(customLayout=None)
+    check('returning to presets restores the saved large font',val(police,'pxCaption')==23 and val(police,'pxSource')==18)
     apply([],position='belowOfficial',policeStatus=None)
     check('reduced motion clears both captions immediately',not shown() and not val(h,'hasContent'))
     check('status and radio preserve the Korean scrim alpha',

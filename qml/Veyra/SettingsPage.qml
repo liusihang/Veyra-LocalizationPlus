@@ -1308,6 +1308,19 @@ VPage {
                             enabled: secGameSub.policeEnabled
                         }
                         VRow {
+                            objectName: "gamesub-police-radio-size-row"
+                            label: qsTr("警频字幕字号")
+                            hint: qsTr("一起调整警频译文、原文和说话人标签的字号，不影响警情卡。")
+                            enabled: !secGameSub.customHudActive && secGameSub.policeEnabled
+                            opacity: enabled ? 1 : 0.5
+                            VSeg {
+                                objectName: "set-gamesub-police-radio-size"
+                                options: [{id:"0",label:qsTr("小")},{id:"1",label:qsTr("中")},{id:"2",label:qsTr("大")}]
+                                current: String(veyra.preferences.gameSubPoliceRadioSize ?? 1)
+                                onPicked: id => veyra.setPreference("gameSubPoliceRadioSize", Number(id))
+                            }
+                        }
+                        VRow {
                             objectName: "gamesub-police-display-row"
                             label: qsTr("警用电台显示")
                             hint: qsTr("简洁播报：仅显示警用电台逐句字幕，画面更清爽；详细信息：额外在所选位置显示警方情报面板（目视状态、最后位置、载具与增援动态）。")

@@ -388,7 +388,7 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         {"gameSubSize", {0, 2}}, {"gameSubPosition", {0, 2}}, {"gameSubCustomHudEnabled", {0, 1}},
         {"gameSubNpcMode", {0, 1}},
         {"gameSubRadioEnabled", {0, 1}}, {"gameSubNpcEnabled", {0, 1}}, {"gameSubPoliceEnabled", {0, 1}},
-        {"gameSubPoliceDisplayMode", {0, 1}},
+        {"gameSubPoliceDisplayMode", {0, 1}}, {"gameSubPoliceRadioSize", {0, 2}},
         {"gameSubPolicePosition", {0, 1}}, {"gameSubPoliceRadioPosition", {0, 3}}, {"gameSubPoliceStatusPosition", {0, 1}},
         {"gameSubLyricsSize", {0, 2}}, {"gameSubLyricsEnabled", {0, 1}}, {"gameSubLyricsPosition", {0, 3}},
         {"liveSubtitlePosition", {0, 1}}, {"liveSubtitleX", {0, 100}}, {"liveSubtitleY", {0, 100}},

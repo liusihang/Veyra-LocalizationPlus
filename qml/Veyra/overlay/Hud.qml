@@ -33,6 +33,7 @@ Item {
         musicSize: Number(root.state.musicSize === undefined ? 1 : root.state.musicSize)
         gameSubDisplayMode: root.languageMode()
         policeLanguageMode: root.languageMode(root.state.policeLanguageMode)
+        policeRadioSize: Number(root.state.policeRadioSize ?? 1)
         radioDisplayMode: root.languageMode(root.state.radioDisplayMode)
         npcDisplayMode: root.languageMode(root.state.npcDisplayMode)
         musicDisplayMode: root.languageMode(root.state.musicDisplayMode)

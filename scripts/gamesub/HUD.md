@@ -58,6 +58,7 @@
 | `bottomInset` / `reducedMotion` | 控件避让和减少动画设置 |
 | `timeSeconds` / `policeStatus` | 可选的同一时间基准及定稿警情状态；未接入生产归并器时省略，不填演示状态 |
 | `policeDisplayMode` | 警频显示：0为“简洁播报”，只显示字幕；1为“详细信息”，同时显示警方情报面板，省略时默认1 |
+| `policeRadioSize` | 警频字幕字号：0 小、1 中（默认）、2 大。1080p 基准下，译文/原文分别为 18/14、20/16、23/18 px。自定义布局用原来的 18/14 px 乘编辑器比例。预设不调整警情卡 |
 | `policeRadioPosition` | 无线电字幕位置：`topLeft`、`bottomRight`、`aboveMinimap`（小地图上方）、`belowWanted`（通缉状态下方）。上方位置向下叠，靠底部位置向上叠；面板从靠屏幕外侧的边缘展开。 |
 | `policeStatusPosition` | 详细情报卡：`topLeft` 或 `bottomRight`。两块同在右下时字幕在上、卡在下，底部边距为 108px；分开后右下情报卡下移到 76px 边距（均为 1080p 基准）。底部控件需要更多空间时继续上移。 |
 | `policePosition` | 旧宿主的共用位置（`topLeft` 或 `bottomRight`），作为两个新位置字段的默认值。配置文件对某个模块设了自定义坐标时，该模块优先使用自定义位置。 |

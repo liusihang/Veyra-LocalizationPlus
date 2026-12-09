@@ -267,6 +267,7 @@ Window {
         policeEnabled: Number(veyra.preferences.gameSubPoliceEnabled ?? 1) !== 0,
         policeDisplayMode: Number(veyra.preferences.gameSubPoliceDisplayMode ?? 1),
         policeLanguageMode: Number(veyra.preferences.gameSubPoliceLanguageMode ?? -1),
+        policeRadioSize: Number(veyra.preferences.gameSubPoliceRadioSize ?? 1),
         policePosition: Number(veyra.preferences.gameSubPolicePosition ?? 0) === 1 ? "bottomRight" : "topLeft",
         policeRadioPosition: ["topLeft","bottomRight","aboveMinimap","belowWanted"][Number(
             veyra.preferences.gameSubPoliceRadioPosition ?? veyra.preferences.gameSubPolicePosition ?? 0)] || "topLeft",

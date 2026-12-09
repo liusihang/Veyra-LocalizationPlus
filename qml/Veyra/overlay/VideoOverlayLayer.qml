@@ -19,6 +19,7 @@ Item {
     property real pixelRatio: Screen.devicePixelRatio
     property int gameSubDisplayMode: 0
     property int policeLanguageMode: gameSubDisplayMode
+    property int policeRadioSize: 1
     property int radioDisplayMode: gameSubDisplayMode
     property int npcDisplayMode: gameSubDisplayMode
     property int musicDisplayMode: gameSubDisplayMode
@@ -177,6 +178,7 @@ Item {
         radioPosition: root.policeRadioPosition
         statusPlacement: root.placements.policeStatus || null
         radioPlacement: root.placements.policeRadio || null
+        radioSizePreset: root.policeRadioSize
         showSourceText: root.showSourceText
         gameSubActive: radio.captionVisible && !radio.placement
         gameSubPosition: root.dialoguePosition
