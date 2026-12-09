@@ -55,7 +55,7 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
             check(prefix+'two independent frames hug their own text',min(a1.width(),a2.width())<300
                   and 0<min(a1.width(),a2.width())<max(a1.width(),a2.width())<=620 and frames[id(a1)]!=frames[id(a2)])
             bounds=sorted([rect(x) for x in live()],key=lambda r:r.y())
-            check(prefix+'radio frames do not overlap and have a 4px gap',abs(bounds[1].top()-bounds[0].bottom()-4)<.1)
+            check(prefix+'radio frames do not overlap and have an 8px gap',abs(bounds[1].top()-bounds[0].bottom()-8)<.1)
             check(prefix+'the newest line is fully lit below older speech',
                   rect(a1).top()>rect(a2).top() and abs(a1.opacity()-1)<.01 and abs(a2.opacity()-.5)<.01)
             check(prefix+'both maintain the 32px side margin',all(abs((r.left() if corner=='topLeft' else 1920-r.right())-32)<.1 for r in bounds))
@@ -66,10 +66,15 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
                 check(prefix+'simple mode retains the Korean vertical safety boundary',abs(bounds[0].top()-140)<.1 if corner=='topLeft' else abs(bounds[-1].bottom()-948)<.1)
             for x in live():
                 zh,en=ticks[id(x)],english[id(x)]
+                primary_row=x.findChild(QQuickItem,'policeCaptionMainRow')
+                original=en.findChild(QQuickItem,'policeCaptionSourceLine')
                 check(prefix+val(x,'presented')['role']+' has Chinese above smaller English without wrapping',
-                    en.isVisible() and zh.y()+zh.height()<=en.y()+.02 and val(en,'font').pixelSize()<val(zh,'font').pixelSize()
+                    en.isVisible() and rect(zh).bottom()+2.9<=rect(en).top() and val(en,'font').pixelSize()<val(zh,'font').pixelSize()
                     and val(zh.findChild(QObject,'policeCaptionPrimaryLine'),'lineCount')==1
-                    and val(en.findChild(QObject,'policeCaptionSourceLine'),'lineCount')==1)
+                    and val(original,'lineCount')==1)
+                check(prefix+'speaker and translation form a centered group and original is independently centered',
+                      abs(rect(primary_row).center().x()-rect(x).center().x())<.51
+                      and abs(rect(original).center().x()-rect(x).center().x())<.51)
             two_officer=cue('officer-two','officer','我正在后方跟进。','I am following behind.')
             apply([one,two_officer])
             check(prefix+'two officers are never merged by their shared role or resource channel',len(live())==2 and all(val(x,'presented')['role']=='officer' for x in live()))
@@ -160,7 +165,7 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
                 abs(rect(x).left()-video.left()-32*scale)<.1 if corner=='topLeft' else
                 abs(video.right()-rect(x).right()-32*scale)<.1 for x in live()))
             bounds=sorted([rect(x) for x in live()],key=lambda r:r.y())
-            check(corner+' dual stack retains scaled gap '+str(video.getRect()),abs(bounds[1].top()-bounds[0].bottom()-4*scale)<.1)
+            check(corner+' dual stack retains scaled gap '+str(video.getRect()),abs(bounds[1].top()-bounds[0].bottom()-8*scale)<.1)
     w.setWidth(1920);w.setHeight(1080)
     apply(layout=None)
     layer=w.findChild(QObject,'videoOverlayLayer')
@@ -186,7 +191,7 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
                   and val(badge,'font').pixelSize()==main)
             boxes=sorted([rect(p) for p in live()],key=lambda r:r.top())
             check(f'{corner} preset {preset} keeps all three radio lines clear of each other and the board',
-                  all(a.bottom()+3.9<=b.top() for a,b in zip(boxes,boxes[1:]))
+                  all(a.bottom()+7.9<=b.top() for a,b in zip(boxes,boxes[1:]))
                   and all(not box.intersects(rect(card)) for box in boxes)
                   and val(headline,'font').pixelSize()==13)
             sizes.append((line.width(),line.height()))

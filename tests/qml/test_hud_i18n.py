@@ -146,6 +146,12 @@ Window {
                 "앞쪽을 확인하세요.", "快到路口了。", "目标仍在视野内。"}, case
             play_area = QRectF(0, 0, 1920, 1080)
             card = win.findChild(QQuickItem, "policeStatusCard")
+            header = card.findChild(QQuickItem, "policeStatusHeader")
+            badge = header.findChild(QQuickItem, "policeWantedBadge")
+            headline_item = header.findChild(QQuickItem, "policeVisualHeadline")
+            assert bounds(badge).right() < bounds(headline_item).left(), case
+            assert abs(bounds(badge).center().y() - bounds(headline_item).center().y()) < 1, case
+            assert abs(bounds(header).center().x() - bounds(card).center().x()) < .51, case
             panel = win.findChild(QQuickItem, "policeStatusPanel")
             assert bounds(card).width() == 300 and play_area.contains(bounds(card)), case
             assert panel.property("radius") == 0 and abs(panel.property("color").alphaF() - .55) < .003, case
@@ -154,6 +160,10 @@ Window {
             assert min(p.width() for p in plates) < 300, case
             people = [x for x in descendants(police) if x.objectName()=="policeAppearanceRow" and x.isVisible()]
             assert len(people) == 2 and bounds(people[0]).bottom() < bounds(people[1]).top(), case
+            for row_name in ("policeThreatChip", "policeLocationRow", "policeAppearanceNameRow",
+                             "policeAppearanceDescriptionRow", "policeDeploymentContent"):
+                rows = [x for x in descendants(card) if x.objectName() == row_name and x.isVisible()]
+                assert rows and all(abs(bounds(x).center().x()-bounds(card).center().x()) < .51 for x in rows), (case, row_name)
             icons = [p.findChild(QQuickItem, "policeCaptionSpeakerIcon") for p in plates]
             assert {i.property("name") for i in icons} == {"speaker-dispatcher", "speaker-military", "speaker-air-unit"}, case
             assert all(i.property("assetReady") for i in icons), case
