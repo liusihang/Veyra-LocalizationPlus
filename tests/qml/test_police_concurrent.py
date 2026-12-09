@@ -55,6 +55,8 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
             check(prefix+'two records have independent frames within 300-500px',all(300<=x.width()<=500 for x in live()) and frames[id(a1)]!=frames[id(a2)])
             bounds=sorted([rect(x) for x in live()],key=lambda r:r.y())
             check(prefix+'radio frames do not overlap and have an 8px gap',abs(bounds[1].top()-bounds[0].bottom()-8)<.1)
+            check(prefix+'the newest line is fully lit below older speech',
+                  rect(a1).top()>rect(a2).top() and abs(val(a1,'contentLevel')-1)<.01 and abs(val(a2,'contentLevel')-.5)<.01)
             check(prefix+'both maintain the 32px side margin',all(abs((r.left() if corner=='topLeft' else 1920-r.right())-32)<.1 for r in bounds))
             card=w.findChild(QQuickItem,'policeStatusCard')
             if mode:
@@ -120,7 +122,7 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
     check('bottom-right newest remains nearest the lower anchor',order()==['dispatcher-two','third','fourth'])
     bottom_badge=plate('fourth').findChild(QQuickItem,'policeCaptionIdentityLayer')
     bottom_text=plate('fourth').findChild(QQuickItem,'policeCaptionBodyLayer')
-    check('bottom-right identity and text columns are mirrored',rect(bottom_badge).left()>rect(bottom_text).right())
+    check('bottom-right keeps the speaker before the caption',rect(bottom_badge).right()<rect(bottom_text).left())
     apply(reducedMotion=True)
     apply([one,two,dict(visible=True,source='radio',translation='电台节目。',original='Radio programme.')],position='top',policePosition='topLeft')
     check('top entertainment relocation retains both police captions',val(police,'captionOutsideStack') and len(live())==2)
@@ -135,8 +137,9 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
     check('new arrival starts from a narrow frame on the left',frames[id(newcomer)].width()<newcomer.width()
           and abs(rect(frames[id(newcomer)]).left()-rect(newcomer).left())<.1)
     apply(wait=145)
-    check('existing caption moves downward as the new top row expands',rect(existing).y()>old_rect.y()+8
-          and rect(existing).top()>=rect(frames[id(newcomer)]).bottom())
+    check('the new bottom row expands without displacing or overlapping the older row',
+          abs(rect(existing).y()-old_rect.y())<.1
+          and rect(frames[id(newcomer)]).top()>=rect(existing).bottom())
     apply(wait=275)
     width=frames[id(newcomer)].width()
     apply([one],wait=140)
@@ -165,8 +168,8 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
         check('version source switch restores both records without merging officer roles',len(live())==2)
     apply([],position='belowOfficial',policeStatus=None)
     check('reduced motion clears both captions immediately',not shown() and not val(h,'hasContent'))
-    check('status and radio backgrounds have exactly forty percent transparency',
-          abs(val(police,'cPlateBg').alphaF()-.60)<.001 and abs(val(police,'cCaptionBg').alphaF()-.60)<.001)
+    check('status and radio use the same high contrast backing',
+          abs(val(police,'cPlateBg').alphaF()-.87)<.003 and val(police,'cPlateBg')==val(police,'cCaptionBg'))
     check('no QML warnings',not warnings)
     result=dict(success=True,checks=checks,warnings=warnings)
     (a.out_dir/'result.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8')

@@ -65,6 +65,7 @@ Item {
     readonly property string prefix: caption && caption.source === "radio" ? qsTr("电台：")
         : caption && caption.source === "podcast" ? qsTr("播客：")
         : caption && caption.source === "npc" ? qsTr("路人：") : ""
+    readonly property color prefixInk: caption && caption.source === "npc" ? "#98F0D0" : "#F38DBD"
     readonly property rect baseBand: {
         if (placement) {
             return Qt.rect(videoRect.x + placement.x*videoRect.width, videoRect.y + placement.y*videoRect.height,
@@ -128,7 +129,7 @@ Item {
                 objectName: "gameSubPrimaryLine"
                 width: parent.width
                 textFormat: Text.StyledText
-                text: (root.prefix ? '<font color="'+(root.caption.source === "npc" ? '#F7E6A5' : '#F38DBD')+'">'+root.escaped(root.prefix)+'</font>' : '') + root.escaped(root.primary)
+                text: (root.prefix ? '<font color="'+root.prefixInk+'">'+root.escaped(root.prefix)+'</font>' : '') + root.escaped(root.primary)
                 // Keep the colored source label on the foreground only.
                 outlineText: root.escaped(root.prefix + root.primary)
                 color: "#FAFAFA"

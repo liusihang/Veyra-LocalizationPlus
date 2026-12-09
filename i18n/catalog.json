@@ -23550,6 +23550,20 @@
    "tr": "Görsel temas kaybedildi"
   },
   {
+   "zh": "失去目视 · 搜寻中",
+   "src": "qml/overlay/PoliceChannelOverlay.qml",
+   "zh-TW": "失去目視 · 搜尋中",
+   "en": "Visual lost · Searching",
+   "ja": "目視喪失 · 捜索中",
+   "ko": "시야 상실 · 수색 중",
+   "es": "Sin contacto visual · Búsqueda",
+   "fr": "Contact visuel perdu · Recherche",
+   "de": "Sicht verloren · Suche läuft",
+   "pt-BR": "Contato visual perdido · Busca",
+   "ru": "Цель потеряна · Поиск",
+   "tr": "Görsel temas yok · Aranıyor"
+  },
+  {
    "zh": "失败 · 点击重试",
    "src": "qml/ExportPage.qml",
    "zh-TW": "失敗 · 點擊重試",

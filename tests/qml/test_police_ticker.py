@@ -96,7 +96,7 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         for visual in ('suspected', 'reported', 'visual', 'regained', 'lost'):
             apply(dict(visual=dict(state=visual, updatedAt=99)), short)
             headline = win.findChild(QObject,'policeVisualHeadline')
-            header = headline.parentItem()
+            header = headline.parentItem().parentItem()
             icon = next(x for x in descendants(header) if x.width() == 18 and x.height() == 18)
             age = win.findChild(QObject,'policeVisualAge')
             centre = panel.mapToScene(QPointF(0,panel.height()/2)).y()
@@ -356,10 +356,10 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         icon = visible('policeCaptionSpeakerIcon')[0]
         identity = visible('policeCaptionIdentityLayer')[0]
         body = visible('policeCaptionBodyLayer')[0]
-        check(role+' badge and icon are centred in the channel column and bilingual row',
-              abs(badge.mapToScene(QPointF(badge.width()/2,0)).x()-identity.mapToScene(QPointF(identity.width()/2,0)).x()) <= .5
+        check(role+' speaker is inline with the primary text, ahead of the body',
+              abs(badge.mapToScene(QPointF(badge.width(),0)).x()-identity.mapToScene(QPointF(identity.width(),0)).x()) <= .5
               and abs(icon.mapToScene(QPointF(0,icon.height()/2)).y()-badge.mapToScene(QPointF(0,badge.height()/2)).y()) <= .5
-              and abs(badge.mapToScene(QPointF(0,badge.height()/2)).y()-body.mapToScene(QPointF(0,body.height()/2)).y()) <= .5)
+              and abs(badge.mapToScene(QPointF(0,0)).y()-body.mapToScene(QPointF(0,0)).y()) <= .5)
     apply(base,dict(long,identity='long-two-language-rows',sourceText='All units, maintain observation and proceed to nearby junctions to assist the search. '*3))
     hud.setProperty('reducedMotion',False)
     QTest.qWait(1600)
@@ -441,9 +441,9 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         pixels = [p.alpha() if background.alpha() < 255 else p.lightness() for p in edge]
         check(state+' renders dashed gaps or a continuous top border',
               max(pixels)-min(pixels) > 10 if dashed else max(pixels)-min(pixels) <= 1)
-        check(state+' uses a 16px rounded 2px detail outline',
-              val(frame,'cornerRadius') == 16 and val(frame,'strokeWidth') == 2
-              and sample_pixel(panel_rect.x(), panel_rect.y()).rgba() == background.rgba())
+        check(state+' uses a square 1px detail outline',
+              val(frame,'cornerRadius') == 1 and val(frame,'strokeWidth') == 1
+              and sample_pixel(panel_rect.x()+4, panel_rect.y()+4).rgba() != background.rgba())
         caption_frame = visible('policeCaptionOutline')[0]
         caption_rect = caption_frame.mapRectToScene(QRectF(0,0,caption_frame.width(),caption_frame.height()))
         pixel = sample_pixel(caption_rect.center().x(), caption_rect.y()+.5).rgba()

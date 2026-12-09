@@ -213,7 +213,7 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     apply(policeRadioPosition='bottomRight', policeStatusPosition='topLeft', bottomInset=0)
     check('changing just the card leaves bottom-right radio at its own baseline',
           rect(card).topLeft()==QPointF(32,140) and abs(rect(radio_stack).bottom()-972)<.02)
-    # The same content reads outward from the screen anchor in either corner.
+    # The colour headline stays above its details in either corner.
     headline = win.findChild(QQuickItem, 'policeVisualHeadline')
     age = win.findChild(QQuickItem, 'policeVisualAge')
     support_rows = win.findChild(QQuickItem, 'policeSupportSection')
@@ -225,12 +225,12 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     left_blocks = [rect(headline),rect(support_rows)]
     win.grabWindow().save(str(args.out_dir/'mirror-topLeft.png'))
     apply(policeRadioPosition='bottomRight',policeStatusPosition='bottomRight')
-    check('right-bottom mirrors the headline, support and timestamp without rotating them',
-          rect(support_rows).bottom()<rect(headline).top() and rect(age).right()<rect(headline).center().x())
+    check('right-bottom retains the headline above support and moves its age to the left',
+          rect(headline).bottom()<rect(support_rows).top() and rect(age).right()<rect(headline).center().x())
     right_card = rect(card)
     for left, right in zip(left_blocks,[rect(headline),rect(support_rows)]):
-        check('right-bottom section is the vertical reflection of its top-left position',
-              abs(right.top()-right_card.top()-(left_card.bottom()-left.bottom()))<=1)
+        check('right-bottom preserves the vertical reading order and spacing',
+              abs(right.top()-right_card.top()-(left.top()-left_card.top()))<=1)
     win.grabWindow().save(str(args.out_dir/'mirror-bottomRight.png'))
 
     apply(policeRadioPosition='aboveMinimap', policeStatusPosition='bottomRight')

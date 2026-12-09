@@ -362,9 +362,9 @@ Item {
 
     function dur(ms) { return reducedMotion ? 0 : ms }
     readonly property int radiusPanel: 2
-    readonly property int statusCornerRadius: 16
+    readonly property int statusCornerRadius: 1
     readonly property int captionCornerRadius: 2
-    readonly property int statusOutlineWidth: 2
+    readonly property int statusOutlineWidth: 1
     readonly property int radiusBadge: 1
     readonly property int animEnterMs: 150
     readonly property int animExitMs: 200
@@ -401,7 +401,7 @@ Item {
     readonly property real desiredStatusWidth: {
         const values = [0], factColumns = labelColumnWidth+glyphColumnWidth+3*factGap
         if (visualObj || searchObj || wantedStyleObj)
-            values.push(headlineMetrics.advanceWidth(headerLabel)+14+2*Math.max(18,
+            values.push(headlineMetrics.advanceWidth(headerLabel)+26+2*Math.max(18,
                 primaryStatusUpdatedAt >= 0 ? ageMetrics.advanceWidth(formatAge(primaryStatusUpdatedAt,false)) : 0))
         if (mobilityObj) values.push(factColumns+clothingMetrics.advanceWidth(mobilityLabel))
         if (locationObj) {
@@ -513,25 +513,18 @@ Item {
             function onReducedMotionChanged() { scalar.wake() }
         }
     }
-    // Reverse row positions, not glyphs. Positioners retain their normal size
-    // calculations and each moving fact keeps its own existing animator.
-    component MirrorStatusRow: Translate {
-        required property Item item
-        y: root.statusMirrored && item.parent ? item.parent.height - 2*item.y - item.height : 0
-    }
     component LayoutShift: Translate {
         id: layoutShift
         required property Item item
         property real lift: 0
         property bool frozen: false
-        property bool mirrorVertical: false
         property DampedScalar position: DampedScalar {
             target: layoutShift.item.y; frozen: layoutShift.frozen
             settleHidden: !layoutShift.frozen && layoutShift.item.opacity < 0.01
         }
         property DampedScalar horizontal: DampedScalar { target: layoutShift.item.x; frozen: layoutShift.frozen }
         x: horizontal.value-item.x
-        y: (mirrorVertical ? -1 : 1)*(position.value-item.y+lift)
+        y: position.value-item.y+lift
     }
     component SidePresence: QtObject {
         id: side
@@ -665,19 +658,14 @@ Item {
         height: implicitHeight
         visible: presence.shown
         opacity: presence.level
-        transform: [
-            MirrorStatusRow { item: block },
-            LayoutShift { item: block; frozen: !block.active; lift: presence.lift; mirrorVertical: root.statusMirrored }
-        ]
+        transform: LayoutShift { item: block; frozen: !block.active; lift: presence.lift }
         FactPresence {
             id: presence
             // Wait until the row fits in the visible card before showing it.
-            revealReady: (!root.statusMirrored || block.topInCard >= -.5)
-                && statusCard.height+.5 >= block.topInCard+block.naturalHeight
+            revealReady: statusCard.height+.5 >= block.topInCard+block.naturalHeight
         }
         readonly property real topInCard: {
             const geometryDependency = statusCard.height+statusContent.height+statusBody.height+factsCol.height+y+naturalHeight
-                + (root.statusMirrored ? 1 : 0)
             return mapToItem(statusCard,0,0).y
         }
         Item { id: plane; width: block.width; height: childrenRect.height }
@@ -778,6 +766,7 @@ Item {
     // never affects panel geometry. Reduced motion uses static text slices.
     component DispatchTicker: Item {
         id: ticker
+        readonly property real textBaseline: tickerText.y + tickerText.baselineOffset
         property string text: ""
         property string richText: ""
         property string textObjectName: ""
@@ -906,10 +895,10 @@ Item {
         const c = Qt.darker(color, 1)
         return Qt.rgba(c.r,c.g,c.b,alpha)
     }
-    readonly property color cPlateBg:       Qt.rgba(0.063,0.063,0.063,0.60)
-    readonly property color cCaptionBg:     Qt.rgba(0.055,0.055,0.055,0.60)
+    readonly property color cPlateBg:       Qt.rgba(0.035,0.051,0.064,0.87)
+    readonly property color cCaptionBg:     cPlateBg
     readonly property color cPlateStroke:   tintAlpha(wantedRailTone,0.62)
-    readonly property color cFrameStroke:   cPlateStroke
+    readonly property color cFrameStroke:   tintAlpha(wantedRailTone,0.32)
     readonly property color cCaptionStroke: Qt.rgba(1,1,1,0.22)
     readonly property color cDivider:       Qt.rgba(1,1,1,0.13)
     readonly property color cInkPrimary:    wantedWhite
@@ -929,6 +918,18 @@ Item {
     readonly property color cNeutral:       wantedGrey
     readonly property color cDangerBg:      Qt.rgba(0.16,0.045,0.045,0.82)
     readonly property color cWarnBg:        cPlateBg
+    // Colour supports the confirmed state label; it never determines the state.
+    readonly property color headlineInk: {
+        switch (wantedDisplayState) {
+        case "pursuit": return "#FF91A9"
+        case "visual_lost": return "#F4C152"
+        case "reported": return "#C5B5F9"
+        case "heat_known": return "#FF777A"
+        case "heat_unknown": return "#FFAE7F"
+        case "inactive": return "#C4CAD0"
+        default: return "#77DDCA"
+        }
+    }
 
     // --- Helper functions for independent fact timing & formatting ---------
     function ageSec(updatedAt) {
@@ -1042,7 +1043,22 @@ Item {
     readonly property bool searchSharesClock: mergeSearch && visualObj.updatedAt === searchObj.updatedAt
     readonly property real primaryStatusUpdatedAt: displayedStatus && displayedStatus.action ? displayedStatus.action.updatedAt : wantedStyleObj && (wantedHeat || !visualObj)
         ? wantedStyleObj.updatedAt : visualObj ? visualObj.updatedAt : -1
-    readonly property string headerLabel: displayedStatus && displayedStatus.action ? String(displayedStatus.action.label) : wantedHeat
+    function actionLabel(action) {
+        // The worker sends both a stable action state and a Chinese display
+        // fallback. Resolve known states here so runtime locale changes work.
+        switch (action.state) {
+        case "heat_known": return qsTr("区域警戒 · 特征已知")
+        case "heat_unknown": return qsTr("区域警戒 · 特征未知")
+        case "inactive": return qsTr("各单位撤回")
+        case "responding": return qsTr("正在响应")
+        case "reported": return visualState === "suspected" ? qsTr("疑似发现") : qsTr("接到报案")
+        case "pursuit": return visualState === "regained" ? qsTr("重新目视") : qsTr("目视追捕")
+        case "visual_lost": return searchObj && ["active","ordered"].indexOf(searchObj.state) >= 0
+            ? qsTr("失去目视 · 搜寻中") : qsTr("失去目视")
+        default: return String(action.label || "")
+        }
+    }
+    readonly property string headerLabel: displayedStatus && displayedStatus.action ? actionLabel(displayedStatus.action) : wantedHeat
         ? (wantedDisplayState === "heat_known" ? qsTr("区域警戒 · 特征已知") : qsTr("区域警戒 · 特征未知"))
         : visualHeadline + (mergeSearch ? " · " + searchLabel : "") || (wantedStyleObj
             ? wantedDisplayState === "reported" ? qsTr("接到报案") : wantedDisplayState === "inactive" ? qsTr("未激活") : qsTr("正在响应") : "")
@@ -1168,6 +1184,14 @@ Item {
         case "suspect_single": return qsTr("嫌犯")
         default: return qsTr("嫌疑人")
         }
+    }
+    function appearanceSubjectInk(item) {
+        if (item.dyeMarked === true || String(item.marking || "").indexOf("染料") >= 0) return dyeTitleInk(item)
+        if (item.identityConfirmed === true) {
+            if (item.subjectId === "lucia_caminos") return "#81E4E3"
+            if (item.subjectId === "jason_duval") return "#F2C26B"
+        }
+        return cInkSecondary
     }
     function dyeTitleInk(item) {
         const age = ageSec(item.markingUpdatedAt ?? item.updatedAt)
@@ -1774,7 +1798,7 @@ Item {
                             objectName: "policeStatusContent"
                             opacity: root.statusRestingOpacity
                             x: statusCard.leftPadding-statusCard.x
-                            y: root.statusMirrored ? statusCard.height-height-9 : 9
+                            y: 9
                             readonly property real targetInnerWidth: Math.max(0,statusCard.targetWidth-statusCard.leftPadding-statusCard.rightPadding)
                             width: targetInnerWidth
                             spacing: 0
@@ -1783,7 +1807,6 @@ Item {
                             Column {
                                 id: statusBody
                                 objectName: "policeStatusBody"
-                                transform: MirrorStatusRow { item: statusBody }
                                 width: parent.width
                                 spacing: 7
 
@@ -1796,10 +1819,7 @@ Item {
                                     spacing: 7
                                     visible: root.visualObj !== null || root.searchObj !== null || root.wantedStyleObj !== null
                                     opacity: visualMotion.level
-                                    transform: [
-                                        MirrorStatusRow { item: headerRow },
-                                        Translate { y: (root.statusMirrored ? -1 : 1)*visualMotion.lift }
-                                    ]
+                                    transform: Translate { y: visualMotion.lift }
                                     FactMotion {
                                         id: visualMotion
                                         factKey: "visual"
@@ -1908,15 +1928,30 @@ Item {
 
                                     }
 
-                                    HudText {
-                                        objectName: "policeVisualHeadline"
+                                    Item {
                                         Layout.alignment: Qt.AlignVCenter
                                         Layout.fillWidth: true
-                                        text: root.headerLabel
-                                        horizontalAlignment: Text.AlignHCenter
-                                        color: root.isStandDown ? root.cInkSecondary : root.cInkPrimary
-                                        font.pixelSize: root.mergeSearch ? root.pxBody : root.pxHeadline
-                                        elide: Text.ElideRight
+                                        Layout.minimumWidth: 0
+                                        implicitHeight: headline.implicitHeight + 4
+                                        Rectangle {
+                                            objectName: "policeVisualBadge"
+                                            anchors.centerIn: parent
+                                            width: Math.min(parent.width, headline.implicitWidth + 12)
+                                            height: parent.height
+                                            radius: root.radiusBadge
+                                            color: root.tintAlpha(root.headlineInk, 0.18)
+                                        }
+                                        HudText {
+                                            id: headline
+                                            objectName: "policeVisualHeadline"
+                                            anchors.centerIn: parent
+                                            width: Math.max(0, parent.width - 12)
+                                            text: root.headerLabel
+                                            horizontalAlignment: Text.AlignHCenter
+                                            color: root.headlineInk
+                                            font.pixelSize: root.mergeSearch ? root.pxBody : root.pxHeadline
+                                            elide: Text.ElideRight
+                                        }
                                     }
 
                                     // Independent visual-state age tag
@@ -1944,10 +1979,7 @@ Item {
                                     visible: false
                                     spacing: 7
                                     opacity: searchMotion.level
-                                    transform: [
-                                        MirrorStatusRow { item: searchDetail },
-                                        Translate { y: (root.statusMirrored ? -1 : 1)*searchMotion.lift }
-                                    ]
+                                    transform: Translate { y: searchMotion.lift }
                                     FactMotion {
                                         id: searchMotion
                                         factKey: "search"
@@ -1978,7 +2010,6 @@ Item {
                                 Rectangle {
                                     id: statusDivider
                                     objectName: "policeStatusDivider"
-                                    transform: MirrorStatusRow { item: statusDivider }
                                     width: parent.width
                                     height: 1
                                     color: root.cDivider
@@ -1994,10 +2025,7 @@ Item {
                                 // and dims naturally by age so stale facts never look freshly updated.
                                 Column {
                                     id: factsCol
-                                    transform: [
-                                        MirrorStatusRow { item: factsCol },
-                                        LayoutShift { item: factsCol; mirrorVertical: root.statusMirrored }
-                                    ]
+                                    transform: LayoutShift { item: factsCol }
                                     width: parent.width
                                     spacing: 5
                                     visible: !root.isStandDown
@@ -2367,7 +2395,7 @@ Item {
                                                             Layout.fillWidth: true; Layout.minimumWidth: 0
                                                             text: root.appearanceSubjectLabel(personAppearance.fact)
                                                             horizontalAlignment: Text.AlignHCenter
-                                                            color: personAppearance.fact.dyeMarked === true || String(personAppearance.fact.marking || "").indexOf("染料") >= 0 ? root.dyeTitleInk(personAppearance.fact) : root.cInkSecondary
+                                                            color: root.appearanceSubjectInk(personAppearance.fact)
                                                             Accessible.description: personAppearance.fact.dyeMarked === true ? qsTr("%1，染料包墨迹").arg(text) : text
                                                             font.pixelSize: root.pxMeta
                                                         }
@@ -2553,12 +2581,12 @@ Item {
                                                 ToneTransition {
                                                     id: chipFill
                                                     targetColor: depChip.urgent ? root.tintAlpha(root.wantedRed,depChip.fresh ? 0.18 : 0.09)
-                                                        : depChip.mobilizing ? Qt.rgba(1,1,1,0.06) : Qt.rgba(1,1,1,0.05)
+                                                    : depChip.mobilizing ? root.tintAlpha("#77DDCA",0.10) : Qt.rgba(1,1,1,0.05)
                                                 }
                                                 ToneTransition {
                                                     id: chipBorder
                                                     targetColor: depChip.urgent ? root.tintAlpha(root.supportAlertInk,depChip.fresh ? 0.90 : 0.50)
-                                                        : depChip.mobilizing ? Qt.rgba(1,1,1,depChip.fresh ? 0.36 : 0.20) : root.cPlateStroke
+                                                        : depChip.mobilizing ? root.tintAlpha("#77DDCA",depChip.fresh ? 0.40 : 0.22) : root.cPlateStroke
                                                 }
                                                 color: chipFill.value
                                                 border.width: 1
@@ -2586,7 +2614,7 @@ Item {
                                                         horizontalAlignment: Text.AlignHCenter
                                                         text: root.stageGlyph(depChip.st,depChip.modelData.unit,depChip.modelData.direction)
                                                         color: depChip.urgent ? root.supportAlertInk
-                                                            : depChip.mobilizing ? root.cInkSecondary : depChip.inactive ? root.cInkMuted : root.cInkSecondary
+                                                            : depChip.mobilizing ? "#77DDCA" : depChip.inactive ? root.cInkMuted : root.cInkSecondary
                                                         font.pixelSize: root.pxMeta
                                                     }
                                                     HudText {
@@ -2813,6 +2841,7 @@ Item {
         property real maxWidth: root.captionWidthLimit
         property bool ready: false
         property var ordered: []
+        property string newestKey: ""
         readonly property var slots: [first, second, third]
         readonly property bool shown: slots.some(slot => slot.shown)
         readonly property bool entering: slots.every(slot => !slot.shown || slot.entering)
@@ -2833,13 +2862,15 @@ Item {
                 if (previous === slot) break
                 y += previous.rowSpace + previous.rowGap
             }
-            // The newest row stays closest to the screen anchor in both corners.
-            return root.radioMirrored ? height-y-slot.rowSpace : y
+            return y
         }
         function sync() {
             if (!ready) return
-            const incoming = active ? root.visibleCaptionInputs : []
+            // The worker supplies newest first. Keep that line at the
+            // bottom in every placement, including independently placed radio.
+            const incoming = active ? root.visibleCaptionInputs.slice().reverse() : []
             const keys = incoming.map(value => root.captionKey(value))
+            newestKey = keys.length ? keys[keys.length-1] : ""
             for (const slot of slots) {
                 const index = keys.indexOf(slot.assignedKey)
                 slot.inputCaption = index < 0 ? null : incoming[index]
@@ -2885,6 +2916,7 @@ Item {
         active: inputCaption !== null
         minWidth: stack.minWidth
         maxWidth: stack.maxWidth
+        contentLevel: assignedKey && stack.newestKey && assignedKey !== stack.newestKey ? 0.5 : 1
     }
 
     component PoliceCaptionPlate: Item {
@@ -2893,6 +2925,8 @@ Item {
         property bool active: false
         property var inputCaption: null
         property string assignedKey: ""
+        property real contentLevel: 1
+        Behavior on contentLevel { NumberAnimation { duration: root.dur(160) } }
         property real minWidth: root.captionMinWidth
         property real maxWidth: root.captionWidthLimit
         property bool ready: false
@@ -2931,14 +2965,15 @@ Item {
         property bool instantSize: true
         readonly property string badgeText: presented.text ? root.speakerLabel(presented.role) : ""
         readonly property int horizontalPadding: 12
-        readonly property real badgeReserve: Math.ceil(Math.max(...["dispatcher","officer","air_dispatch","military","air_unit",""]
-            .map(role => speakerMetrics.advanceWidth(root.speakerLabel(role)))))+24
+        // Measure the displayed label, rather than the pending role, so the
+        // confirmed line remains pinned while a new caption is prepared.
+        readonly property real badgeReserve: measureSpeaker(badgeText)
         onBadgeReserveChanged: Qt.callLater(fitWidth)
         readonly property color channelInk: presented.role === "dispatcher" ? "#E9E0C6"
             : presented.role === "officer" ? "#91B6DF" : presented.role === "air_dispatch" ? "#7FC7D0"
             : presented.role === "military" ? "#AFC49B"
             : presented.role === "air_unit" ? "#96CEDB" : "#BEC4CA"
-        FontMetrics { id: speakerMetrics; font.family: root.uiFont; font.pixelSize: Math.max(11,root.pxMeta-1); font.weight: Font.Medium }
+        FontMetrics { id: speakerMetrics; font.family: root.uiFont; font.pixelSize: root.pxCaption; font.weight: Font.Medium }
         ToneTransition { id: channelTone; targetColor: plate.channelInk; durationMs: 140 }
 
         function snapshot() {
@@ -2960,16 +2995,21 @@ Item {
         FontMetrics { id: chineseCaptionMetrics; font.family: root.uiFont; font.pixelSize: root.pxCaption; font.weight: Font.Medium }
         FontMetrics { id: englishCaptionMetrics; font.family: root.englishFont; font.pixelSize: root.pxCaption; font.weight: Font.Medium }
         FontMetrics { id: sourceMetrics; font.family: root.englishFont; font.pixelSize: root.pxSource; font.weight: Font.Medium }
+        function measureSpeaker(text) {
+            return text ? Math.ceil(speakerMetrics.advanceWidth(text + ":"))+19 : 0
+        }
         function measureWidth(value) {
             const metrics = root.captionFont(value.text) === root.uiFont ? chineseCaptionMetrics : englishCaptionMetrics
             const textWidth = Math.max(metrics.advanceWidth(singleLine(value.text)),
                 value.showEnglish ? sourceMetrics.advanceWidth(singleLine(value.sourceText)) : 0)
             return Math.ceil(Math.min(maxWidth,Math.max(minWidth,
-                textWidth+badgeReserve+34)))
+                textWidth+measureSpeaker(value.text ? root.speakerLabel(value.role) : "")+34)))
         }
         function fitWidth() {
             if (!ready || !active || !presented.text) return
-            layoutWidth = Math.max(minWidth,measureWidth(presented))
+            const width = measureWidth(presented)
+            layoutWidth = presented.provisional
+                ? Math.max(layoutWidth,Math.min(maxWidth,Math.ceil(width/48)*48)) : width
             Qt.callLater(resizeFrame)
         }
         onMinWidthChanged: Qt.callLater(fitWidth)
@@ -3130,19 +3170,21 @@ Item {
                 anchors.topMargin: root.captionCornerRadius
                 anchors.bottomMargin: root.captionCornerRadius
                 color: plate.presented.provisional ? root.cRadioDraft : channelTone.value
-                opacity: 0.72 + 0.28*plate.channelPulse
+                opacity: plate.contentLevel*(0.72 + 0.28*plate.channelPulse)
             }
 
             RowLayout {
                 id: captionRow
-                layoutDirection: root.radioMirrored ? Qt.RightToLeft : Qt.LeftToRight
+                // Dim earlier messages against the scrim without fading the
+                // scrim itself, which keeps earlier words legible over sky.
+                opacity: plate.contentLevel
                 anchors.left: parent.left
                 width: Math.max(0,plate.layoutWidth-2*plate.horizontalPadding)
                 height: implicitHeight
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.leftMargin: plate.horizontalPadding-bgRect.x
                 onImplicitHeightChanged: Qt.callLater(plate.resizeFrame)
-                spacing: 9
+                spacing: 6
 
                 // Radio channel identity tag (clearly marks Police Radio vs NPC dialogue)
                 Item {
@@ -3154,34 +3196,30 @@ Item {
                     Layout.preferredWidth: plate.badgeReserve
                     Layout.minimumWidth: plate.badgeReserve
                     Layout.maximumWidth: plate.badgeReserve
-                    implicitHeight: channelBadge.implicitHeight + (badgeNote.visible ? 2*(badgeNote.implicitHeight+2) : 0)
-                    Layout.alignment: Qt.AlignVCenter
-                    // Center the badge itself; its page/draft note stays below.
+                    implicitHeight: channelBadge.height + (badgeNote.visible ? badgeNote.implicitHeight+2 : 0)
+                    Layout.alignment: Qt.AlignTop
 
-                    Rectangle {
+                    Item {
                         id: channelBadge
                         objectName: "policeCaptionBadge"
-                        anchors.verticalCenter: parent.verticalCenter
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        width: speakerContent.width + 8
-                        implicitHeight: Math.ceil(speakerContent.height + 8)
-                        radius: root.radiusBadge
-                        color: root.tintAlpha(plate.channelInk,plate.presented.provisional ? 0.04 : 0.07+0.10*plate.channelPulse)
-                        border.width: 1
-                        border.color: root.tintAlpha(plate.channelInk,0.30+0.35*plate.channelPulse)
+                        anchors.right: parent.right
+                        width: speakerContent.width
+                        height: Math.ceil(chineseCaptionMetrics.height)
 
                         Item {
                             id: speakerContent
                             objectName: "policeCaptionSpeakerContent"
                             anchors.centerIn: parent
-                            width: 16 + captionBadgeLabel.implicitWidth
-                            height: Math.max(12, captionBadgeLabel.inkHeight)
+                            width: 19 + captionBadgeLabel.implicitWidth
+                            height: parent.height
 
                             HudCanvas {
                                 objectName: "policeCaptionSpeakerIcon"
                                 x: 0
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: 12; height: 12
+                                width: 14; height: 14
+                                // Draw the existing 12-unit role glyphs at the
+                                // inline label's design size.
                                 property string speakerRole: plate.presented.role
                                 property color ink: plate.channelInk
                                 opacity: 0.78+0.22*plate.iconPulse
@@ -3189,6 +3227,7 @@ Item {
                                 onInkChanged: requestPaint()
                                 onPaint: ctx => {
                                     ctx.strokeStyle = ink; ctx.fillStyle = ink
+                                    ctx.scale(14/12,14/12)
                                     ctx.lineWidth = 1.2; ctx.lineCap = "round"; ctx.lineJoin = "round"
                                     if (speakerRole === "dispatcher") {
                                         ctx.beginPath(); ctx.arc(6,5.5,4,Math.PI,0); ctx.stroke()
@@ -3225,16 +3264,12 @@ Item {
                             HudText {
                                 id: captionBadgeLabel
                                 objectName: "policeCaptionBadgeLabel"
-                                readonly property rect inkBounds: speakerMetrics.tightBoundingRect(text.split("\n")[0] || "国")
-                                readonly property real inkHeight: inkBounds.height + Math.max(0,lineCount-1)*lineHeight
-                                x: 16
-                                y: (parent.height-inkHeight)/2 - baselineOffset - inkBounds.y
-                                text: plate.badgeText
+                                x: 19
+                                y: primaryTicker.textBaseline - baselineOffset
+                                text: plate.badgeText ? plate.badgeText + ":" : ""
                                 horizontalAlignment: Text.AlignLeft
-                                lineHeightMode: Text.FixedHeight
-                                lineHeight: Math.ceil(speakerMetrics.height)
-                                color: plate.presented.provisional ? root.cInkMuted : plate.channelInk
-                                font.pixelSize: Math.max(11, root.pxMeta - 1)
+                                color: plate.presented.provisional ? root.cInkMuted : channelTone.value
+                                font.pixelSize: root.pxCaption
                             }
                         }
                     }
@@ -3258,12 +3293,12 @@ Item {
                     transform: Translate { x: plate.bodyShiftX }
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    Layout.alignment: Qt.AlignVCenter
+                    Layout.alignment: Qt.AlignTop
                     spacing: 3
 
                     DispatchTicker {
+                        id: primaryTicker
                         objectName: "policeCaptionPrimaryTicker"
-                        alignShortRight: root.radioMirrored
                         layoutSettled: !widthMorph.running && !heightMorph.running
                         width: parent.width
                         text: plate.singleLine(plate.presented.text)
@@ -3282,7 +3317,6 @@ Item {
                     }
                     DispatchTicker {
                         objectName: "policeCaptionSourceTicker"
-                        alignShortRight: root.radioMirrored
                         visible: plate.presented.showEnglish && text.length > 0
                         layoutSettled: !widthMorph.running && !heightMorph.running
                         width: parent.width

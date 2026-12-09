@@ -46,7 +46,8 @@ def samples():
                        for i, (en, zh) in enumerate(verses)])
     status = dict(visual=dict(state="lost", updatedAt=99),
                   search=dict(state="active", updatedAt=99),
-                  wantedStyle=dict(state="pursuit", updatedAt=99),
+                  action=dict(state="visual_lost", label="失去目视 · 搜寻中", updatedAt=99),
+                  wantedStyle=dict(state="visual_lost", updatedAt=99),
                   mobility=dict(mode="car", description="青绿色四门轿车", colorKey="green", updatedAt=98),
                   location=dict(place="滨海大道北段，沿海公路入口附近", updatedAt=98),
                   threat=dict(label="确认持械", certainty="confirmed", updatedAt=98),
@@ -62,12 +63,12 @@ def samples():
         line("radio-1", "police", "各单位注意，最后一次报告在滨海大道北段。",
              "All units, last report was on Coast Drive.",
              speakerRole="dispatcher", updatedAt=99.9),
-        line("radio-2", "police", "地面单位向东移动，前方路口需要支援。",
-             "Ground unit heading east. Send support to the junction.",
-             speakerRole="officer", updatedAt=99.7),
-        line("radio-3", "police", "空中单位从北侧接近，请继续报告车辆去向。",
-             "Air unit coming from the north. Report vehicle heading.",
-             speakerRole="officer", updatedAt=99.6),
+        line("radio-2", "police", "基地各单位注意，暂停通行。",
+             "All base units, hold traffic.",
+             speakerRole="military", updatedAt=99.7),
+        line("radio-3", "police", "已从北侧接近，正在监视前方车辆。",
+             "Approaching from the north. We have the vehicle in sight.",
+             speakerRole="air_unit", updatedAt=99.6),
     ]
     return {
         "dialogue": dict(caption=dialogue),

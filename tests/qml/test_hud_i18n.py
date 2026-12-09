@@ -88,13 +88,16 @@ Window {
         voices = [
             dict(common, source="police", audioId="test-dispatch", speakerRole="dispatcher",
                  translation="앞쪽을 확인하세요.", original="Watch the road ahead."),
-            dict(common, source="police", audioId="test-officer", speakerRole="officer",
+            dict(common, source="police", audioId="test-military", speakerRole="military",
                  translation="快到路口了。", original="Approaching the junction."),
+            dict(common, source="police", audioId="test-air-unit", speakerRole="air_unit",
+                 translation="目标仍在视野内。", original="Target is still in sight."),
             dict(common, source="npc", audioId="test-npc",
                  translation="오늘 정말 덥네.", original="It’s really hot today."),
         ]
         status = {
             "visual": {"state": "regained", "updatedAt": 97},
+            "action": {"state": "pursuit", "label": "重新目视", "updatedAt": 97},
             "location": {"place": "Ocean Beach", "source": "cctv",
                          "kind": "known", "role": "police_destination", "updatedAt": 95},
             "threat": {"label": "可能持械", "certainty": "possible", "updatedAt": 96},
@@ -109,12 +112,12 @@ Window {
         scenes.append((engine, win, police, corner, police.property("displayedStatusSignature")))
 
     for locale, (headline, age, badges, prefix, deployment) in {
-        "zh-CN": ("重新目视", "3秒前", {"调度中心", "警员"}, "路人：", "空中单位在途"),
-        "en": ("Visual regained", "3 s ago", {"Dispatch", "Officer"}, "NPC: ", "Air unit en route"),
-        "ko": ("용의자 재발견", "3초 전", {"상황실", "경찰관"}, "NPC: ", "공중 부대 이동 중"),
-        "de": ("Wieder in Sicht", "Vor 3 Sek.", {"Leitstelle", "Streife"},
+        "zh-CN": ("重新目视", "3秒前", {"调度中心", "军方", "空中单位"}, "路人：", "空中单位在途"),
+        "en": ("Visual regained", "3 s ago", {"Dispatch", "Military", "Air unit"}, "NPC: ", "Air unit en route"),
+        "ko": ("용의자 재발견", "3초 전", {"상황실", "군", "공중 부대"}, "NPC: ", "공중 부대 이동 중"),
+        "de": ("Wieder in Sicht", "Vor 3 Sek.", {"Leitstelle", "Militär", "Lufteinheit"},
                "NPC: ", "Lufteinheit unterwegs"),
-        "zh-TW": ("重新目視", "3秒前", {"調度中心", "警員"}, "路人：", "空中單位在途中"),
+        "zh-TW": ("重新目視", "3秒前", {"調度中心", "軍方", "空中單位"}, "路人：", "空中單位在途中"),
     }.items():
         translator = CatalogTranslator(entries, locale)
         if locale != "zh-CN":
@@ -129,7 +132,7 @@ Window {
             assert police.property("displayedStatusSignature") == signature, case
             assert properties(police, "policeVisualHeadline") == [headline], case
             assert properties(police, "policeVisualAge") == [age], case
-            assert set(properties(police, "policeCaptionBadgeLabel")) == badges, case
+            assert set(properties(police, "policeCaptionBadgeLabel")) == {x + ":" for x in badges}, case
             assert properties(police, "policeDeploymentLabel") == [deployment], case
             for name in ("policeVisualHeadline", "policeAppearanceHeading", "policeDeploymentLabel"):
                 item = next(x for x in descendants(police) if x.objectName() == name and x.isVisible())
@@ -138,12 +141,14 @@ Window {
             npc = properties(win.contentItem(), "gameSubPrimaryLine")
             assert len(npc) == 1 and prefix in npc[0] and "오늘 정말 덥네." in npc[0], (case, npc)
             plates = [x for x in descendants(police) if x.objectName() == "policeCaptionPlate" and x.property("active")]
-            assert {as_dict(x, "presented")["text"] for x in plates} == {"앞쪽을 확인하세요.", "快到路口了。"}, case
+            assert {as_dict(x, "presented")["text"] for x in plates} == {
+                "앞쪽을 확인하세요.", "快到路口了。", "目标仍在视野内。"}, case
             play_area = QRectF(0, 0, 1920, 1080)
             card = win.findChild(QQuickItem, "policeStatusCard")
             assert bounds(card).width() <= 300 and play_area.contains(bounds(card)), case
             assert all(300 <= p.width() <= 500 and play_area.contains(bounds(p)) for p in plates), case
-            assert not bounds(plates[0]).intersects(bounds(plates[1])), case
+            stack = sorted(plates, key=lambda x: bounds(x).top())
+            assert all(not bounds(a).intersects(bounds(b)) for a, b in zip(stack, stack[1:])), case
             assert win.grabWindow().save(str(out / f"{locale}-{corner}.png")), case
         if locale != "zh-CN":
             app.removeTranslator(translator)
