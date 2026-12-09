@@ -52,6 +52,7 @@ class SettingsBridge(QObject):
     settingsChanged = Signal()
     audioChanged = Signal()
     stateChanged = Signal()
+    gameSubAvailableLanguagesChanged = Signal()
 
     def __init__(self):
         super().__init__()
@@ -61,6 +62,9 @@ class SettingsBridge(QObject):
         self._status = '字幕加载完毕，监听中'
         self._offset = 0
         self._display_mode = 0
+        self.packs = []
+        self.pack_refreshes = 0
+        self.pack_reloads = 0
         self._npc_mode = 0
         self._updates = MockUpdates(self)
         self.opened_directories = 0
@@ -109,6 +113,25 @@ class SettingsBridge(QObject):
     def gameSubDisplayMode(self, v):
         self._display_mode = int(v)
         self.preferencesChanged.emit()
+
+    @Property(str, notify=preferencesChanged)
+    def gameSubLanguage(self): return self._prefs.get('gameSubLanguage', 'auto')
+    @gameSubLanguage.setter
+    def gameSubLanguage(self, value):
+        self.setPreference('gameSubLanguage', value)
+
+    @Property('QVariantList', notify=gameSubAvailableLanguagesChanged)
+    def gameSubAvailableLanguages(self): return self.packs
+
+    @Slot()
+    def refreshGameSubLanguages(self):
+        self.pack_refreshes += 1
+        self.gameSubAvailableLanguagesChanged.emit()
+
+    @Slot()
+    def reloadGameSubLanguage(self):
+        self.pack_reloads += 1
+        self.refreshGameSubLanguages()
 
     @Property(int, notify=preferencesChanged)
     def gameSubNpcMode(self): return self._npc_mode
@@ -324,7 +347,7 @@ Window {
 
     # 2. Verify all 4 independent switches + master switch + all separated styles are present inside sec-gamesub.
     expected_controls = [
-        'set-gamesub-subtitles', 'set-gamesub-display-mode', 'set-gamesub-custom-hud', 'set-gamesub-offset', 'set-gamesub-open-dir',
+        'set-gamesub-subtitles', 'set-gamesub-display-mode', 'set-gamesub-language-pack', 'set-gamesub-custom-hud', 'set-gamesub-offset', 'set-gamesub-open-dir',
         'set-gamesub-radio', 'set-gamesub-size', 'set-gamesub-position',
         'set-gamesub-npc', 'set-gamesub-npc-mode',
         'set-gamesub-lyrics', 'set-gamesub-lyrics-size', 'set-gamesub-lyrics-position',
@@ -354,6 +377,28 @@ Window {
           and bridge.preferences.get('gameSubPoliceDisplayMode') is None)
     click_item(sec.findChild(QQuickItem, 'set-gamesub-open-dir'))
     check('directory button calls the host entry point', bridge.opened_directories == 1)
+
+    packs = sec.findChild(QQuickItem, 'set-gamesub-language-pack')
+    check('showing GameSub settings refreshes local packs', bridge.pack_refreshes > 0)
+    check('empty pack list leaves automatic selection available',
+          val(packs, 'options') == [{'id': 'auto', 'label': '自动（跟随界面）'}])
+    bridge.packs = [{'id': 'es-419', 'label': 'Español (es-419)'}, {'id': 'zh-Hant', 'label': '繁體中文 (zh-Hant)'}]
+    bridge.refreshGameSubLanguages()
+    settle(30)
+    check('installed language packs appear after refresh',
+          [entry['id'] for entry in val(packs, 'options')] == ['auto', 'es-419', 'zh-Hant'])
+    packs.picked.emit('es-419')
+    settle(30)
+    check('picking a pack persists its locale and leaves display modes intact',
+          bridge.preferences.get('gameSubLanguage') == 'es-419' and val(packs, 'value') == 'Español (es-419)'
+          and bridge.gameSubDisplayMode == 0 and bridge.preferences['gameSubNpcDisplayMode'] == 1)
+    click_item(sec.findChild(QQuickItem, 'reload-gamesub-language-pack'))
+    check('refresh reloads the selected locale without changing it',
+          bridge.pack_reloads == 1 and bridge.gameSubLanguage == 'es-419')
+    packs.picked.emit('auto')
+    settle(30)
+    check('automatic language selection can be restored',
+          bridge.gameSubLanguage == 'auto' and val(packs, 'value') == '自动（跟随界面）')
 
     hdr_brightness = sec.findChild(QQuickItem, 'set-gamesub-hdr-brightness')
     check('GameSub HDR brightness defaults to the existing 203-nit setting',

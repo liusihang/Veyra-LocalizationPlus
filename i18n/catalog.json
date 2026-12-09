@@ -23802,6 +23802,20 @@
    "tr": "Altyazı dili"
   },
   {
+   "zh": "字幕语言包",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "字幕語言套件",
+   "en": "Subtitle language pack",
+   "ja": "字幕言語パック",
+   "ko": "자막 언어 팩",
+   "es": "Paquete de idioma de subtítulos",
+   "fr": "Pack de langue des sous-titres",
+   "de": "Sprachpaket für Untertitel",
+   "pt-BR": "Pacote de idioma das legendas",
+   "ru": "Языковой пакет субтитров",
+   "tr": "Altyazı dil paketi"
+  },
+  {
    "zh": "字幕读取已停止，请重新启用",
    "src": "src/ui/LiveTranslation.cpp",
    "zh-TW": "字幕讀取已停止，請重新啟用",
@@ -47421,6 +47435,20 @@
    "tr": "Görüntüdeki altyazıları Windows metin tanıma (OCR) ile okur: yakalama kartı, PS5 Remote Play, Xbox/PC yayını ya da video."
   },
   {
+   "zh": "用「打开目录」找到 GameSub，把语言包 ZIP 解压到 languages 文件夹，再点刷新。",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "用「開啟目錄」找到 GameSub，把語言套件 ZIP 解壓縮到 languages 資料夾，再點選重新整理。",
+   "en": "Use Open folder to find GameSub. Extract the language pack ZIP into the languages folder, then select Refresh.",
+   "ja": "「フォルダーを開く」で GameSub を開き、言語パックの ZIP を languages フォルダーに展開してから更新してください。",
+   "ko": "폴더 열기로 GameSub를 찾고 언어 팩 ZIP을 languages 폴더에 푼 다음 새로 고침을 누르세요.",
+   "es": "Usa Abrir carpeta para encontrar GameSub. Extrae el ZIP del paquete de idioma en la carpeta languages y pulsa Actualizar.",
+   "fr": "Utilisez Ouvrir le dossier pour trouver GameSub. Extrayez le ZIP du pack linguistique dans le dossier languages, puis cliquez sur Actualiser.",
+   "de": "Öffne über „Ordner öffnen“ den GameSub-Ordner. Entpacke die ZIP-Datei in den Ordner languages und klicke auf „Aktualisieren“.",
+   "pt-BR": "Use Abrir pasta para encontrar GameSub. Extraia o ZIP do pacote de idioma na pasta languages e clique em Atualizar.",
+   "ru": "Нажмите «Открыть папку», чтобы найти GameSub. Распакуйте ZIP языкового пакета в папку languages и нажмите «Обновить».",
+   "tr": "Klasörü aç ile GameSub’ı bulun. Dil paketinin ZIP dosyasını languages klasörüne çıkarın, ardından Yenile’ye tıklayın."
+  },
+  {
    "zh": "用你现在的 NR 层设置一起测",
    "src": "qml/AutoTuneDialog.qml",
    "zh-TW": "用你現在的 NR 層設定一起測",
@@ -53481,6 +53509,20 @@
    "pt-BR": "Automático (alta em janela · tempo real em tela cheia); vale depois que a sessão da GPU for criada",
    "ru": "Авто (в окне — высокий, во весь экран — реального времени); вступит в силу после создания сеанса видеокарты",
    "tr": "Otomatik (Pencerede Yüksek · Tam Ekranda Gerçek Zamanlı); GPU oturumu oluşturulduğunda uygulanır"
+  },
+  {
+   "zh": "自动（跟随界面）",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "自動（跟隨介面）",
+   "en": "Auto (match interface)",
+   "ja": "自動（画面表示に合わせる）",
+   "ko": "자동 (인터페이스 언어 따름)",
+   "es": "Automático (según la interfaz)",
+   "fr": "Auto (langue de l’interface)",
+   "de": "Automatisch (Oberflächensprache)",
+   "pt-BR": "Automático (idioma da interface)",
+   "ru": "Авто (язык интерфейса)",
+   "tr": "Otomatik (arayüz dili)"
   },
   {
    "zh": "自动：1080p 及以下 2 帧，更高 3 帧；最小 1 帧延迟最低但可能丢帧",

@@ -3,6 +3,7 @@
 #include "veyra/ui/InterfaceRenderer.h"
 #include "../LoginStartup.h"
 #include "../GameSubController.h"
+#include "../GameSubDatabase.h"
 #include "../GameSubSubtitlePolicy.h"
 #include "../LiveTranslation.h"
 #include "veyra/engine/GpuOverlay.h"
@@ -528,6 +529,10 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
         const auto name = value.toString();
         if (!portable::parseDownloadRoute(name)) return false;
         stored = name;
+    } else if (key == QLatin1String("gameSubLanguage")) {
+        const auto locale = value.toString();
+        if (locale != QLatin1String("auto") && !isValidGameSubLocale(locale.toStdString())) return false;
+        stored = locale;
     } else if (key == QLatin1String("language")) {
         const QString v = value.toString();
         static const QStringList languages{"auto", "zh-CN", "zh-TW", "en", "ja", "ko", "es", "fr", "de", "pt-BR", "ru", "tr"};
@@ -564,6 +569,10 @@ bool QmlPlayerBridge::setPreference(const QString& key, const QVariant& value) {
     return true;
 }
 void QmlPlayerBridge::applyPreference(const QString& key) {
+    if (key == QLatin1String("gameSubLanguage")) {
+        updateGameSubLanguages(true);
+        return;
+    }
     if (key == QLatin1String("gameSubEnabled")) {
         const bool enabled = impl_->prefBool("gameSubEnabled", false);
         if (enabled) impl_->gameSubHudSourceChecked = false;
@@ -686,7 +695,7 @@ void QmlPlayerBridge::applyPreference(const QString& key) {
     else if (key == QLatin1String("language")) {
         const QString code = i18n::resolve(impl_->prefString("language"));
         if (!i18n::apply(code)) emit notice(tr("这个语言的翻译没有找到，界面保持简体中文"), true);
-        gameSub_->setTraditionalChinese(i18n::current() == QLatin1String("zh-TW"));
+        refreshGameSubLanguages();
         gameSub_->setSourceLabels(tr("电台:") + QChar(0x00a0), tr("播客:") + QChar(0x00a0));
         if (impl_->qmlEngine) {
             impl_->qmlEngine->setUiLanguage(i18n::current());

@@ -4,11 +4,20 @@ from dataclasses import asdict
 from .config import Config
 from .audio import device_id
 
+
+def _locale(value):
+    from .resources import is_valid_locale
+    if not is_valid_locale(value):
+        raise argparse.ArgumentTypeError('expected a BCP-47 locale such as zh-Hans or es-419')
+    return value
+
+
 def main(argv=None):
     p=argparse.ArgumentParser(prog='GameSub')
     p.add_argument('--db',default='library.sqlite'); p.add_argument('--config')
     p.add_argument('--resources',help='Independent recognition-resource manifest')
-    p.add_argument('--language',default='zh-Hans',choices=('zh-Hans','zh-Hant'))
+    p.add_argument('--language',default='zh-Hans',type=_locale)
+    p.add_argument('--language-root',action='append',default=[],help='GameSub root for local packs, in priority order')
     sub=p.add_subparsers(dest='cmd',required=True)
     sub.add_parser('devices'); sub.add_parser('list')
     sub.add_parser('veyra-worker', help='从 Veyra 管道读取 PCM 并输出字幕状态')
@@ -32,7 +41,7 @@ def main(argv=None):
     a=p.parse_args(argv)
     if a.cmd=='veyra-worker':
         from .veyra_worker import run
-        return run(a.db,a.config,a.resources,a.language)
+        return run(a.db,a.config,a.resources,a.language,language_roots=a.language_root)
     if a.resources:
         p.error('--resources is currently supported by veyra-worker')
     c=Config.load(a.config)

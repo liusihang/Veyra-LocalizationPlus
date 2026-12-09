@@ -20,6 +20,9 @@ public:
     ~GameSubController() override;
 
     void setEnabled(bool enabled);
+    void setLanguage(QString language);
+    QString language() const;
+    QVariantList availableLanguages() const;
     void setTraditionalChinese(bool traditionalChinese);
     void setSourceLabels(QString radioLabel, QString podcastLabel);
     void setOffsetMs(int offsetMs);

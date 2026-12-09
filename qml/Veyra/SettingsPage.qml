@@ -970,6 +970,8 @@ VPage {
                     Layout.fillWidth: true
                     spacing: 12
                     visible: root.section === "gamesub"
+                    onVisibleChanged: if (visible && typeof veyra.refreshGameSubLanguages === "function")
+                        veyra.refreshGameSubLanguages()
                     readonly property bool radioEnabled: Number(veyra.preferences.gameSubRadioEnabled ?? 1) !== 0
                     readonly property bool npcEnabled: Number(veyra.preferences.gameSubNpcEnabled ?? 1) !== 0
                     readonly property bool belowDialogueAllowed: veyra.gameSubDisplayMode !== 2 || !(radioEnabled || npcEnabled)
@@ -1087,6 +1089,35 @@ VPage {
                                 ghost: true
                                 text: qsTr("打开目录")
                                 onClicked: veyra.openGameSubDirectory()
+                            }
+                        }
+                        VRow {
+                            objectName: "gamesub-language-pack-row"
+                            label: qsTr("字幕语言包")
+                            hint: qsTr("用「打开目录」找到 GameSub，把语言包 ZIP 解压到 languages 文件夹，再点刷新。")
+                            RowLayout {
+                                spacing: 8
+                                VSelect {
+                                    objectName: "set-gamesub-language-pack"
+                                    implicitWidth: 200
+                                    readonly property string language: veyra.gameSubLanguage ?? "auto"
+                                    options: {
+                                        const choices = [{ id: "auto", label: qsTr("自动（跟随界面）") }]
+                                        for (const pack of (veyra.gameSubAvailableLanguages ?? []))
+                                            choices.push(pack)
+                                        if (!choices.some(o => o.id.toLowerCase() === language.toLowerCase()))
+                                            choices.push({ id: language, label: language })
+                                        return choices
+                                    }
+                                    value: (options.find(o => o.id.toLowerCase() === language.toLowerCase()) || options[0]).label
+                                    onPicked: id => veyra.gameSubLanguage = id
+                                }
+                                VButton {
+                                    objectName: "reload-gamesub-language-pack"
+                                    ghost: true
+                                    text: qsTr("刷新")
+                                    onClicked: veyra.reloadGameSubLanguage()
+                                }
                             }
                         }
                     }

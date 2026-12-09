@@ -113,7 +113,7 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
     // anything below samples the capabilities or restores the saved chain.
     impl_->loadPrefs();
     applySavedGamepadButtonMap();
-    gameSub_->setTraditionalChinese(i18n::current() == QLatin1String("zh-TW"));
+    refreshGameSubLanguages();
     gameSub_->setSourceLabels(tr("电台:") + QChar(0x00a0), tr("播客:") + QChar(0x00a0));
     gameSub_->setOffsetMs(gameSubOffsetMs());
     gameSub_->setNpcMode(gameSubNpcMode());

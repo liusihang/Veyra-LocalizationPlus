@@ -2,6 +2,10 @@
 
 The sidecar accepts `--resources GameSub/resources.json --language zh-Hans veyra-worker`. GameSubController selects this manifest when present and retains legacy single-library selection otherwise. See resources.example.json for the combined player manifest with one police_unified entry.
 
+To install a community language pack, use **Settings → GameSub → Open folder** and extract `pack.<locale>.zip` into its `languages` directory. The ZIP already includes the locale directory: for example, the radio database should land at `GameSub/languages/es-419/radio.sqlite`. Select the language under **Subtitle language pack**. **Refresh** reloads the selected pack after it is replaced. The fingerprint databases and `resources.json` do not need to be edited.
+
+For each resource, the worker checks the selected locale and its parent tags. For each tag, it tries the user language pack first, then bundled packs and the matching manifest entry. A pack's resource, language, and audio revision must match. If a pack cannot be used, the worker tries the next option; for non-Chinese languages, a channel without a compatible translation uses the original captions from its default database.
+
 Each resource owns its library connection, tracker, presentation state and one pending window. Compatible PCM/landmarks share a window cache; specialized target enhancement remains local. Same-source duplicates are suppressed without comparing scores across algorithms. The event includes channels[] plus newline-composed legacy source/translation fields; the existing single subtitle region remains in use.
 
 Publish new files into versioned directories, validate their resource_id/audio_revision, then atomically replace the manifest with revised paths/revision. Only changed modules restart. Disabled modules need no files. Optional failures emit resource_error and healthy channels continue. All-module failure emits error. Manifest reload is checked once per second.

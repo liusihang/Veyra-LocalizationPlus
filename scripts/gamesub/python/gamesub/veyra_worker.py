@@ -634,7 +634,9 @@ def _serve_stream(lib, fd, obs):
     display = Display()
     engine = Engine(lib, display)
     stream = _Stream(cfg, obs, stack_police=True)
-    _write('ready', protocol=PROTOCOL_VERSION, audio_protocols=[PROTOCOL_VERSION, AUDIO_PROTOCOL_VERSION])
+    language = getattr(lib, 'subtitle_language', 'zh-Hans')
+    _write('ready', protocol=PROTOCOL_VERSION, audio_protocols=[PROTOCOL_VERSION, AUDIO_PROTOCOL_VERSION],
+           **({'language': language} if language != 'zh-Hans' else {}))
     threading.Thread(target=stream.read, args=(fd,), daemon=True).start()
     generation = consumed = 0
     while True:
@@ -668,7 +670,7 @@ def _serve_stream(lib, fd, obs):
                 stream.publish(display, _clock_us())
 
 
-def _serve_resources(resources, fd, manifest=None, language='zh-Hans', path_issues=None):
+def _serve_resources(resources, fd, manifest=None, language='zh-Hans', path_issues=None, language_roots=()):
     from .multi import MultiEngine
     from .resources import capture_config, load_resources
     obs = _ObsView()
@@ -690,7 +692,7 @@ def _serve_resources(resources, fd, manifest=None, language='zh-Hans', path_issu
     try:
         _write('ready', protocol=PROTOCOL_VERSION, audio_protocols=[PROTOCOL_VERSION, AUDIO_PROTOCOL_VERSION],
                channels=[r.id for r in resources], npc_modes=['precision', 'completion'],
-               reports_resource_status=True)
+               reports_resource_status=True, language=language)
         threading.Thread(target=stream.read, args=(fd,), daemon=True).start()
         generation = consumed = 0
         errors = {}
@@ -705,7 +707,7 @@ def _serve_resources(resources, fd, manifest=None, language='zh-Hans', path_issu
                     stamp = manifest.stat().st_mtime_ns
                     if stamp != manifest_stamp or path_issues:
                         revised_issues = []
-                        revised = load_resources(manifest, language, issues=revised_issues)
+                        revised = load_resources(manifest, language, issues=revised_issues, language_roots=language_roots)
                         changed = bool(revised) and revised != [c.resource for c in engine.channels]
                         if changed:
                             engine.reconfigure(revised)
@@ -752,7 +754,7 @@ def _serve_resources(resources, fd, manifest=None, language='zh-Hans', path_issu
                         loaded += 1
                     else:
                         loading += 1
-                status = dict(loaded=loaded, loading=loading, issues=path_issues + channel_issues)
+                status = dict(loaded=loaded, loading=loading, issues=path_issues + channel_issues, language=language)
                 if not (loaded or loading):
                     _write('error', message='All recognition resources failed to load or query', issues=status['issues'])
                     return 1
@@ -767,7 +769,7 @@ def _serve_resources(resources, fd, manifest=None, language='zh-Hans', path_issu
             server.close()
 
 
-def run(db, config_path, resources_path=None, language='zh-Hans'):
+def run(db, config_path, resources_path=None, language='zh-Hans', *, language_roots=()):
     fd = sys.stdin.fileno()
     if sys.platform == 'win32':
         import msvcrt
@@ -779,16 +781,19 @@ def run(db, config_path, resources_path=None, language='zh-Hans'):
             from pathlib import Path
             issues = []
             try:
-                resources = load_resources(resources_path, language, issues=issues)
+                resources = load_resources(resources_path, language, issues=issues, language_roots=language_roots)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 _write('error', message=str(exc), issues=[dict(channel='manifest', message=str(exc))])
                 return 1
             if not resources:
                 _write('error', message='No recognition resources available', issues=issues)
                 return 1
-            return _serve_resources(resources, fd, Path(resources_path), language, issues) or 0
+            return _serve_resources(resources, fd, Path(resources_path), language, issues, language_roots) or 0
         else:
+            from .resources import _source_only
             lib = Library(db, Config.load(config_path), readonly=True)
+            lib.subtitle_language = language
+            lib.subtitle_source_only = _source_only(lib.db, language)
             if not lib.tracks:
                 raise ValueError('empty GameSub library')
             lib.db.execute('SELECT n,a,b,src,zh,speaker FROM cue LIMIT 0')
