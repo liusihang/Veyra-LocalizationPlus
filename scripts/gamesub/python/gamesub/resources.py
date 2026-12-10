@@ -242,7 +242,7 @@ class Resource:
                 except (OSError, sqlite3.Error, ValueError) as exc:
                     logging.getLogger(__name__).warning('%s subtitles (%s): %s', self.id, self.subtitles, exc)
                     lib.subtitle_source_only = _source_only(lib.db, self._language)
-            elif not is_chinese_locale(self._language):
+            else:
                 lib.subtitle_source_only = _source_only(lib.db, self._language)
             if self.police_metadata:
                 from .police_metadata import PoliceCatalog
@@ -350,8 +350,6 @@ def load_resources(path, language='zh-Hans', *, issues=None, language_roots=()):
                         with closing(selected):
                             subtitles = options[i].path
                             source_only = options[i].kind == 'default' and _source_only(selected, language)
-                    else:
-                        source_only = _source_only(fingerprints, language)
                 resolved = tuple(options[i:])
             output.append(Resource(rid, database, cfg, backend, subtitles, index, references,
                                    int(row.get('priority', 0)), str(row.get('revision', '')),
