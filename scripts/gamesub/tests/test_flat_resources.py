@@ -1,3 +1,4 @@
+from contextlib import closing
 import hashlib
 import gc
 import json
@@ -45,6 +46,17 @@ class FlatResourceStageTests(unittest.TestCase):
                 dict(id='npc',database=file('npc/2026-12-04/fingerprints.sqlite'),
                      conversations=file('npc/merged/2026-12-04/conversations.json')),
             ]
+            # Subtitle discovery now validates the radio pair. Other placeholders
+            # are only used to check path staging and manifest coverage.
+            for relative in (rows[0]['database'], radio_sub):
+                path = root/relative
+                path.unlink()
+                with closing(sqlite3.connect(path)) as db, db:
+                    db.executescript("CREATE TABLE meta(key TEXT PRIMARY KEY,value TEXT); "
+                                     "INSERT INTO meta VALUES ('resource_id','radio'),('audio_revision','audio-v1');")
+                    if relative == radio_sub:
+                        db.executescript("INSERT INTO meta VALUES ('language','zh-Hant'); "
+                                         "CREATE TABLE subtitle_cue(audio_id,a,b,src,zh,speaker);")
             # load_resources parses on-disk engine configs.
             (root/rows[1]['config']).write_text('{}')
             for police,part in [('police_dispatch','dispatch'),('police_officers','officers'),('police_radio_supplement','supplement')]:
