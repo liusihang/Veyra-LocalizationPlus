@@ -154,7 +154,7 @@ class SubtitleUpdater(unittest.TestCase):
     def test_published_wire_contract(self):
         repo = Path(os.environ['GAMESUB_TRANSLATIONS_REPO'])
         from gamesub.resources import LOCALE_FALLBACKS
-        registry = json.loads((repo/'config/locales.json').read_text())['locales']
+        registry = json.loads((repo/'config/locales.json').read_text(encoding="utf-8"))['locales']
         self.assertEqual({tag.lower(): tuple(row['fallback']) for tag, row in registry.items() if row['fallback']},
                          LOCALE_FALLBACKS)
         workspace = self.root / 'data'
@@ -166,17 +166,18 @@ class SubtitleUpdater(unittest.TestCase):
                     '--revision', f'release-{version}', '--updates', '--bundle-only']
             if previous:
                 args.extend(['--previous-dir', str(previous)])
-            subprocess.run(args, capture_output=True, check=True)
-            subprocess.run([sys.executable, str(repo/'tools/verify_pack.py'), str(output)], capture_output=True, check=True)
+            for command in (args, [sys.executable, str(repo/'tools/verify_pack.py'), str(output)]):
+                process = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                self.assertEqual(process.returncode, 0, process.stdout.decode('utf-8', errors='replace'))
             return output
         initial = build(1)
         with ZipFile(initial / 'pack.es-419.zip') as bundle:
             bundle.extractall(self.root / 'install/languages')
         db_path = self.root/'install/languages/es-419/radio.sqlite'
         before = select_rows(db_path)
-        translations = [json.loads(line) for line in fixture.read_text().splitlines()]
+        translations = [json.loads(line) for line in fixture.read_text(encoding="utf-8").splitlines()]
         translations[0]['text'] = 'Una frase revisada.'
-        fixture.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in translations))
+        fixture.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in translations), encoding='utf-8', newline='\n')
         second = build(2, initial)
         index, parent = updates.read_index(str(second/'index.json'))
         row, = index['packs']
@@ -186,16 +187,16 @@ class SubtitleUpdater(unittest.TestCase):
         self.assertEqual(after[0][4], 'Una frase revisada.')
         self.assertEqual(after[1:], before[1:])
         # Withdraw through the canonical data; the patch keeps source and timing.
-        fixture.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in translations[1:]))
+        fixture.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in translations[1:]), encoding='utf-8', newline='\n')
         third = build(3, second)
         row, = updates.read_index(str(third/'index.json'))[0]['packs']
         self.assertEqual(updates.update_resource(self.root/'install', row, third)['mode'], 'patch')
         self.assertEqual(select_rows(db_path)[0][:5], (*before[0][:4], ''))
         # Changing the source invalidates its translation and requires a baseline.
         cues = next((workspace / 'catalog').rglob('cues.jsonl'))
-        source = [json.loads(line) for line in cues.read_text().splitlines()]
+        source = [json.loads(line) for line in cues.read_text(encoding="utf-8").splitlines()]
         source[1]['source_text'], source[1]['source_rev'] = 'Revised source', 2
-        cues.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in source))
+        cues.write_text(''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in source), encoding='utf-8', newline='\n')
         fourth = build(4, third)
         row, = updates.read_index(str(fourth/'index.json'))[0]['packs']
         self.assertEqual(row['patches'], [])
