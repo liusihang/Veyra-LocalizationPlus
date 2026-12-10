@@ -203,7 +203,7 @@ QVariantMap QmlPlayerBridge::gameSubCaption() const {
     case GameSubSource::Npc: kind=QStringLiteral("npc");break;
     default: break;
     }
-    return {{"visible",active},{"original",active?gameSub_->sourceText():QString{}},
+    return {{"visible",active},{"locale",gameSub_->language()},{"original",active?gameSub_->sourceText():QString{}},
             {"translation",active?gameSub_->translatedText():QString{}},{"source",kind},
             {"audioId",active?gameSub_->audioId():QString{}},
             {"channels",active?gameSub_->channelCaptions():QVariantList{}}};
@@ -310,7 +310,9 @@ void QmlPlayerBridge::updateGameSubLanguages(bool forceRestart) {
     auto effective = gameSubLanguage();
     if (effective == QLatin1String("auto")) {
         auto uiLocale = i18n::current();
-        effective = uiLocale == QLatin1String("zh-TW") ? QStringLiteral("zh-Hant") : QStringLiteral("zh-Hans");
+        effective = uiLocale == QLatin1String("zh-TW") ? QStringLiteral("zh-Hant")
+            : uiLocale == QLatin1String("zh-CN") ? QStringLiteral("zh-Hans")
+            : isValidGameSubLocale(uiLocale.toStdString()) ? uiLocale : QStringLiteral("en");
         if (uiLocale != QLatin1String("zh-CN") && uiLocale != QLatin1String("zh-TW")) {
             while (!uiLocale.isEmpty()) {
                 const auto match = std::find_if(languages.begin(), languages.end(), [&](const QVariant& option) {

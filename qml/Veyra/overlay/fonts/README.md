@@ -18,3 +18,8 @@
 These fonts use the SIL Open Font License 1.1. Keep the license files with the
 fonts in the independent `GameSub/ui` package. The player does not install them
 as system fonts.
+
+- `NotoSansArabic.ttf`: unchanged Noto Sans Arabic variable font from
+  [google/fonts at 8b0a1d0](https://github.com/google/fonts/tree/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notosansarabic).
+  See `OFL-NotoSansArabic.txt`. Used for Arabic and Persian mixed-script text;
+  Qt still supplies fallback glyphs for other scripts.

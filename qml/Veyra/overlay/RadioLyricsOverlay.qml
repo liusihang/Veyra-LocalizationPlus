@@ -2,9 +2,15 @@
 // Passive song presentation. The worker selects cues on the playback audio clock.
 pragma ComponentBehavior: Bound
 import QtQuick
+import "HudLanguage.js" as HudLanguage
 
 Item {
     id: root
+    property string locale: "zh-Hans"
+    FontLoader {
+        id: arabicFont
+        source: "fonts/NotoSansArabic.ttf"
+    }
     objectName: "radioLyricsOverlay"
     property rect videoRect: Qt.rect(0,0,width,height)
     property var music: null
@@ -57,7 +63,9 @@ Item {
     function hasHan(text) {
         return /[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u.test(text)
     }
-    function lyricFont(text) { return hasHan(text) ? uiFont : englishFont }
+    function lyricFont(text) {
+        return HudLanguage.base(locale) === "zh" ? (hasHan(text) ? uiFont : englishFont) : HudLanguage.captionFamily(locale, arabicFont.name)
+    }
     function lyricSize(text) { return hasHan(text) ? mainFontPx : englishFontPx }
     function secondarySize(text) { return hasHan(text) ? mainFontPx : englishSecondaryPx }
     readonly property real designBottom: hudScale > 0 ? Math.min(1080,(height-bottomInset-canvasTop)/hudScale) : 0

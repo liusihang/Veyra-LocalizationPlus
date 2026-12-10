@@ -8,13 +8,14 @@ from zipfile import ZipFile, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[2]
 QML = ROOT / 'qml' / 'Veyra' / 'overlay'
-QML_FILES = ('Hud.qml', 'VideoOverlayLayer.qml', 'GameSubCaption.qml', 'PoliceChannelOverlay.qml', 'RadioLyricsOverlay.qml')
+QML_FILES = ('Hud.qml', 'VideoOverlayLayer.qml', 'GameSubCaption.qml', 'PoliceChannelOverlay.qml', 'RadioLyricsOverlay.qml', 'HudLanguage.js')
 HUD_PREVIEWS = ('dialogue', 'npc', 'lyrics', 'policeStatus', 'policeRadio')
 HUD_FONTS = ('SourceHanSansSC-Regular.otf', 'SourceHanSansSC-Medium.otf',
              'RobotoCondensed-Regular.ttf', 'RobotoCondensed-Italic.ttf', 'RobotoCondensed-Medium.ttf',
              'OFL-SourceHanSans.txt', 'OFL-RobotoCondensed.txt', 'README.md',
              'SpoqaHanSansNeo-Regular.ttf', 'SpoqaHanSansNeo-Medium.ttf',
-             'SpoqaHanSansNeo-Bold.ttf', 'OFL-SpoqaHanSansNeo.txt')
+             'SpoqaHanSansNeo-Bold.ttf', 'OFL-SpoqaHanSansNeo.txt',
+             'NotoSansArabic.ttf', 'OFL-NotoSansArabic.txt')
 
 
 def hud_files():

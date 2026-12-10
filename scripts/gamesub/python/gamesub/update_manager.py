@@ -25,7 +25,7 @@ SOURCES = (
     'https://gh-proxy.com/https://raw.githubusercontent.com/liusihang/Veyra-LocalizationPlus/gamesub-updates/',
 )
 HUD_FILES = {'Hud.qml', 'VideoOverlayLayer.qml', 'GameSubCaption.qml', 'PoliceChannelOverlay.qml',
-             'RadioLyricsOverlay.qml', 'LICENSE', 'README.md'}
+             'RadioLyricsOverlay.qml', 'HudLanguage.js', 'LICENSE', 'README.md'}
 MAX_MANIFEST = 65536
 MAX_ZIP = 32 * 1024 * 1024
 MAX_EXPANDED = 64 * 1024 * 1024
@@ -224,6 +224,7 @@ def allowed(path):
     if any(not SAFE_NAME.fullmatch(x) or x.split('.')[0].lower() in DEVICES for x in parts):
         return False
     return (len(parts) == 2 and parts[0] == 'ui' and parts[1] in HUD_FILES
+            or tuple(parts) in {('ui', 'fonts', 'NotoSansArabic.ttf'), ('ui', 'fonts', 'OFL-NotoSansArabic.txt')}
             or len(parts) >= 3 and parts[:2] == ['app', 'gamesub']
             and parts[-1] != 'update_manager.py'
             and (parts[-1].endswith('.py') or parts[-1] in LICENSE_FILES))

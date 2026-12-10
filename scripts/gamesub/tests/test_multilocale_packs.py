@@ -126,7 +126,7 @@ class MultiLocalePacks(unittest.TestCase):
             self.assertEqual(lib.cues('clip')[0][3], 'Hola')
         pack.write_text('invalid replacement', encoding='utf-8')
         with self.assertLogs('gamesub.resources', 'WARNING'), closing(radio.open()) as lib:
-            self.assertEqual(lib.cues('clip')[0][3], 'Same language')
+            self.assertEqual(lib.cues('clip')[0][2:4], ('Hello', ''))
 
     def test_portable_root_precedes_bundled_for_the_same_candidate(self):
         self.resource('radio')

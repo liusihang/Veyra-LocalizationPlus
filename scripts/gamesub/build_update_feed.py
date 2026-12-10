@@ -26,6 +26,11 @@ def main():
             for name in ('Hud.qml','VideoOverlayLayer.qml','GameSubCaption.qml',
                          'PoliceChannelOverlay.qml','RadioLyricsOverlay.qml'):
                 package.write(root / 'qml/Veyra/overlay' / name, f'GameSub/ui/{name}')
+            hud_language = root / 'qml/Veyra/overlay/HudLanguage.js'
+            if hud_language.is_file():
+                package.write(hud_language, 'GameSub/ui/HudLanguage.js')
+                for name in ('NotoSansArabic.ttf', 'OFL-NotoSansArabic.txt'):
+                    package.write(hud_language.parent / 'fonts' / name, f'GameSub/ui/fonts/{name}')
             package.write(root/'LICENSE', 'GameSub/ui/LICENSE')
             package.write(root/'scripts/gamesub/HUD.md', 'GameSub/ui/README.md')
             app = root/'scripts/gamesub/python/gamesub'

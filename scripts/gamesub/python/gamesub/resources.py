@@ -12,6 +12,8 @@ from .fingerprint import Library
 from .resource_files import POSTING_FILES, TEMPLATE_FILES, TRACK_POSTING_FILES, bundle_paths
 
 
+LOCALE_FALLBACKS = {'zh-hant': ('zh-Hans',), 'es-419': ('es',)}
+
 _LOCALE = re.compile(r'[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}')
 
 
@@ -22,8 +24,7 @@ def is_valid_locale(value):
 def locale_candidates(language):
     if not is_valid_locale(language):
         raise ValueError(f'Invalid GameSub locale: {language!r}')
-    tags = language.split('-')
-    return ['-'.join(tags[:n]) for n in range(len(tags), 0, -1)]
+    return [language, *LOCALE_FALLBACKS.get(language.lower(), ())]
 
 
 def _base_language(language):
@@ -40,7 +41,11 @@ def _meta(db, key):
 
 
 def _source_only(db, language):
-    return not is_chinese_locale(language) and _base_language(_meta(db, 'language')) != _base_language(language)
+    installed = _meta(db, 'language')
+    if not installed:
+        return not is_chinese_locale(language)  # pre-language CHS/CHT database
+    tag = installed.lower()
+    return tag not in {value.lower() for value in locale_candidates(language)}
 
 
 def _read_only(path):
@@ -68,10 +73,17 @@ class _SubtitleOption:
             generation = _meta(fingerprints, 'audio_revision')
             if not generation or _meta(db, 'audio_revision') != generation:
                 raise ValueError('subtitle audio revision differs')
-            if self.kind == 'drop-in':
-                locale = _meta(db, 'language')
-                if not is_valid_locale(locale) or locale.lower() != self.locale.lower():
-                    raise ValueError('subtitle language differs from its installation directory')
+            locale = _meta(db, 'language')
+            if self.kind == 'drop-in' and not is_valid_locale(locale):
+                raise ValueError('subtitle language missing or invalid')
+            if self.locale and locale and locale.lower() != self.locale.lower():
+                raise ValueError('subtitle language differs from its installation directory or manifest')
+            schema = _meta(db, 'schema_version')
+            db_format = _meta(db, 'subtitle_db_format')
+            if schema not in (None, '1') or db_format not in (None, '1'):
+                raise ValueError('unsupported subtitle database format')
+            if db_format == '1':
+                db.execute('SELECT cue_id,source_rev FROM subtitle_cue LIMIT 0')
             if self.kind == 'drop-in' and not db.execute(
                     "SELECT 1 FROM sqlite_master WHERE name='subtitle_cue' AND type='table'").fetchone():
                 raise ValueError('subtitle_cue table missing')
@@ -121,14 +133,14 @@ def _subtitle_options(root, directories, rid, candidates, value):
                 for directory in sorted(group.get(key, ()), key=lambda d: d.name != candidate):
                     pack = directory/f'{rid}.sqlite'
                     try:
-                        if pack.is_file() and not pack.is_symlink():
+                        if pack.is_file() or pack.is_symlink():
                             options.append(_SubtitleOption(pack, 'drop-in', candidate))
                     except OSError:
                         # Let validation record the inaccessible path, then try the fallback.
                         options.append(_SubtitleOption(pack, 'drop-in', candidate))
         selected = configured.get(candidate, by_locale.get(key))
         if isinstance(selected, str) and selected:
-            options.append(_SubtitleOption((root/selected).resolve(), 'locale'))
+            options.append(_SubtitleOption((root/selected).resolve(), 'locale', candidate))
     fallback = configured.get('default') if isinstance(value, dict) else value
     if isinstance(fallback, str) and fallback:
         options.append(_SubtitleOption((root/fallback).resolve(), 'default'))
@@ -216,17 +228,10 @@ class Resource:
             if self._subtitle_options:
                 # A pack can be removed or replaced after manifest discovery.
                 # Revalidate it against the fingerprint connection actually in use.
-                manifest_errors = []
-
                 def rejected(option, exc):
-                    if option.kind == 'drop-in':
-                        logging.getLogger(__name__).warning('%s subtitles (%s): %s', self.id, option.path, exc)
-                    else:
-                        manifest_errors.append(f'{option.path.name}: {exc}')
+                    logging.getLogger(__name__).warning('%s subtitles (%s): %s', self.id, option.path, exc)
                 i, lib.subtitle_db = _select_subtitles(self._subtitle_options, lib.db, self.id, rejected)
                 if lib.subtitle_db is None:
-                    if manifest_errors:
-                        raise ValueError(manifest_errors[0])
                     lib.subtitle_source_only = _source_only(lib.db, self._language)
                 else:
                     lib.subtitle_source_only = (self._subtitle_options[i].kind == 'default'
@@ -234,8 +239,9 @@ class Resource:
             elif self.subtitles:
                 try:
                     lib.subtitle_db = _SubtitleOption(self.subtitles, 'default').open(lib.db, self.id)
-                except (sqlite3.Error, ValueError) as exc:
-                    raise ValueError(f'{self.subtitles.name}: {exc}') from exc
+                except (OSError, sqlite3.Error, ValueError) as exc:
+                    logging.getLogger(__name__).warning('%s subtitles (%s): %s', self.id, self.subtitles, exc)
+                    lib.subtitle_source_only = _source_only(lib.db, self._language)
             elif not is_chinese_locale(self._language):
                 lib.subtitle_source_only = _source_only(lib.db, self._language)
             if self.police_metadata:
@@ -301,9 +307,6 @@ def load_resources(path, language='zh-Hans', *, issues=None, language_roots=()):
                 raise ValueError('Spectral templates require the police DCT template backend')
             database = location(row.get('database'), 'database')
             options = _subtitle_options(path.parent, directories, rid, candidates, row.get('subtitles'))
-            if options and not any(option.kind == 'drop-in' or option.path.is_file() for option in options):
-                missing.append(dict(channel=rid, part='subtitles', path=str(options[0].path.relative_to(path.parent)
-                    if options[0].path.is_relative_to(path.parent) else options[0].path)))
             index = location(row.get('index'), 'index', group=POSTING_FILES) if backend != 'landmark' else None
             track_index = location(row['track_index'], 'track_index', group=TRACK_POSTING_FILES) if row.get('track_index') else None
             references = templates = spectral_templates = None
@@ -334,41 +337,22 @@ def load_resources(path, language='zh-Hans', *, issues=None, language_roots=()):
             subtitles = None
             source_only = not is_chinese_locale(language)
             resolved = ()
-            if options and not source_only and all(o.kind != 'drop-in' and o.path == options[0].path for o in options):
-                # A lone legacy Chinese file has no alternative to probe. Let
-                # the recognition thread validate it as before.
-                subtitles = options[0].path
-            elif options:
-                rejected_manifest = []
-
+            if options:
                 def reject(option, exc):
                     item = dict(channel=rid, part='subtitles', path=str(option.path.relative_to(path.parent)
-                        if option.path.is_relative_to(path.parent) else option.path))
-                    if option.path.is_file() or option.kind == 'drop-in':
-                        item['message'] = str(exc)
-                    if option.kind == 'drop-in':
-                        if issues is not None:
-                            issues.append(item)
-                    else:
-                        rejected_manifest.append(item)
-
+                        if option.path.is_relative_to(path.parent) else option.path), message=str(exc))
+                    logging.getLogger(__name__).warning('%s subtitles (%s): %s', rid, option.path, exc)
+                    if issues is not None:
+                        issues.append(item)
                 with closing(_read_only(database)) as fingerprints:
                     i, selected = _select_subtitles(options, fingerprints, rid, reject)
                     if selected is not None:
                         with closing(selected):
                             subtitles = options[i].path
                             source_only = options[i].kind == 'default' and _source_only(selected, language)
-                        resolved = tuple(options[i:])
-                    elif not rejected_manifest:
+                    else:
                         source_only = _source_only(fingerprints, language)
-                if subtitles is None and rejected_manifest:
-                    if issues is not None:
-                        issues.extend(rejected_manifest)
-                        continue
-                    item = rejected_manifest[0]
-                    if 'message' in item:
-                        raise ValueError(f"{rid}: {item['path']}: {item['message']}")
-                    raise FileNotFoundError(f"{rid}: missing subtitles: {item['path']}")
+                resolved = tuple(options[i:])
             output.append(Resource(rid, database, cfg, backend, subtitles, index, references,
                                    int(row.get('priority', 0)), str(row.get('revision', '')),
                                    conversations, police_metadata, templates, spectral_templates, track_index,

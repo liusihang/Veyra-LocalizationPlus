@@ -19,10 +19,17 @@
 
 pragma ComponentBehavior: Bound
 import QtQuick
+import "HudLanguage.js" as HudLanguage
 import QtQuick.Layouts
 
 Item {
     id: root
+    property string locale: "zh-Hans"
+    property string labelLocale: ""
+    function message(key, fallback, params) {
+        return (labelLocale && HudLanguage.base(labelLocale) !== "zh" && HudLanguage.text(labelLocale, key, params)) || fallback
+    }
+    FontLoader { id: arabicFont; source: "fonts/NotoSansArabic.ttf" }
     objectName: "policeOverlay"
     property real pixelRatio: Screen.devicePixelRatio
 
@@ -72,7 +79,7 @@ Item {
             .map(c => String(c.audioId || "")).filter(id => id.length > 0)
         for (const item of (status && status.deployments || [])) {
             if (!item || item.updatedAt === undefined) continue
-            const key = item.unit + ":" + item.updatedAt
+            const key = unitKey(item) + ":" + item.updatedAt
             let until = Math.max(Number(item.updatedAt) + deploymentDurationSec, Number(previous[key] || 0))
             if (audioIds.indexOf(item.assetId) >= 0)
                 until = Math.max(until, currentTimeSec + deploymentCaptionTailSec)
@@ -219,7 +226,7 @@ Item {
             || p.identityConfirmed === true))) return true
         if ((value.clothing || []).some(p => p.subjectId !== "suspect_c"
             && ["headgear","top","bottom","fullBody"].some(k => inputFact((p.parts || {})[k]) && p.parts[k].description))) return true
-        return settledDeployments.some(item => availableDeploymentItems.some(current => current.unit === item.unit))
+        return settledDeployments.some(item => availableDeploymentItems.some(current => unitKey(current) === unitKey(item)))
     }
     function refreshStatusPresentation() {
         if (!presentationReady) return
@@ -240,7 +247,7 @@ Item {
         const incoming = inputStatusVisible(status), event = showStatus ? supportNotice : null
         if (incoming) {
             retainedStatusTime = currentTimeSec
-            const nextRetained = settledDeployments.filter(item => availableDeploymentItems.some(current => current.unit === item.unit))
+            const nextRetained = settledDeployments.filter(item => availableDeploymentItems.some(current => unitKey(current) === unitKey(item)))
             if (JSON.stringify(retainedDeploymentItems) !== JSON.stringify(nextRetained))
                 retainedDeploymentItems = nextRetained
             const nextSig = status ? JSON.stringify(status) : ""
@@ -349,6 +356,7 @@ Item {
     readonly property string englishFont: spoqaReady ? spoqaMedium.name
         : policeEnglishFont.status === FontLoader.Ready ? "Roboto Condensed" : "sans-serif"
     function captionFont(text) {
+        if (HudLanguage.isRtl(locale)) return HudLanguage.captionFamily(locale, arabicFont.name)
         return /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u.test(text) ? uiFont : englishFont
     }
     onUiFontChanged: Qt.callLater(arrangeStatusContent)
@@ -499,7 +507,7 @@ Item {
             for (const part of Object.keys(p.parts || {})) keys.push("clothing:"+p.subjectId+":"+part)
         }
         for (const p of (value.appearances || [])) keys.push("person:" + p.subjectId)
-        for (const d of (value.deployments || [])) keys.push("unit:" + d.unit)
+        for (const d of (value.deployments || [])) keys.push("unit:" + unitKey(d))
         return keys
     }
     function prepareGeometry() {
@@ -988,7 +996,7 @@ Item {
         switch (wantedBadgeKey) {
         case "pursuit": return qsTr("追捕", "韩版警情短标签")
         case "visual_lost": return qsTr("失去目视")
-        case "reported": return qsTr("接到报案")
+        case "reported": return message("reported", qsTr("接到报案"))
         case "heat_known": return qsTr("区域警戒 · 特征已知")
         case "heat_unknown": return qsTr("区域警戒 · 特征未知")
         case "inactive": return qsTr("未激活")
@@ -1065,6 +1073,8 @@ Item {
         const a = ageSec(updatedAt)
         if (a < 0) return ""
         const s = Math.floor(a)
+        if (labelLocale && HudLanguage.base(labelLocale) !== "zh")
+            return s < 1 ? message("now", qsTr("刚刚")) : s >= 60 ? Math.floor(s/60) + " min" : s + " s"
         if (s < 1) return qsTr("刚刚")
         if (s >= 60) return qsTr("%1分钟前").arg(Math.floor(s / 60))
         return qsTr("%1秒前").arg(s)
@@ -1136,11 +1146,11 @@ Item {
         ? (visualState === "suspected" ? "suspected" : "reported") : visualState
     readonly property string visualStateLabel: {
         switch (visualState) {
-        case "visual": return qsTr("目视追捕")
-        case "regained": return qsTr("重新目视")
-        case "lost": return qsTr("失去目视")
-        case "reported": return qsTr("接到报案")
-        case "suspected": return qsTr("疑似发现")
+        case "visual": return message("visual", qsTr("目视追捕"))
+        case "regained": return message("regained", qsTr("重新目视"))
+        case "lost": return message("lost", qsTr("失去目视"))
+        case "reported": return message("reported", qsTr("接到报案"))
+        case "suspected": return message("suspected", qsTr("疑似发现"))
         default: return visualObj && visualObj.detail ? String(visualObj.detail)
                        : searchObj ? (isStandDown ? qsTr("各单位撤回") : qsTr("搜索通报")) : ""
         }
@@ -1149,9 +1159,9 @@ Item {
     readonly property string searchLabel: {
         if (!searchObj) return ""
         switch (searchObj.state) {
-        case "active": return qsTr("搜寻中")
-        case "ordered": return qsTr("已下达搜索指令")
-        case "standdown": return qsTr("已下达撤回指令")
+        case "active": return message("active", qsTr("搜寻中"))
+        case "ordered": return message("ordered", qsTr("已下达搜索指令"))
+        case "standdown": return message("standdown", qsTr("已下达撤回指令"))
         default: return searchObj.label || ""
         }
     }
@@ -1359,8 +1369,9 @@ Item {
     readonly property color mobilityInk: mobilityColor(mobilityObj)
     // Keep native stages in the snapshot, but use one vocabulary for the
     // displayed label, glyph, emphasis and ordering.
+    function unitKey(item) { return HudLanguage.unitId(item) }
     function isRoadblockUnit(unit) {
-        return ["路障", "roadblock", "roadblocks"].indexOf(String(unit || "").trim().toLowerCase()) >= 0
+        return unitKey({unit: unit}) === "roadblock"
     }
     function supportPhase(stage, unit, direction) {
         if (direction === "outbound" && ["requested","ordered","authorized"].indexOf(stage)>=0)
@@ -1387,49 +1398,46 @@ Item {
         default: return "·"
         }
     }
-    // Korean presentation-only lookup. Raw metadata, keys, and status comparisons stay intact.
-    // Unknown values are deliberately preserved. This is a fallback, not a replacement for metadata translation.
-    // Unit values are stable input identifiers, even where the legacy wire
-    // format uses Chinese. Localize the display name after resolving the phase.
-    function supportUnitName(unit) {
-        switch (unit) {
-        case "空中单位": return qsTr("空中单位")
-        case "特警": return qsTr("特警")
-        case "战术单位": return qsTr("战术单位")
-        case "国安局": return qsTr("国安局")
-        case "军方": return qsTr("军方")
-        case "坦克": return qsTr("坦克")
-        case "路障": return qsTr("路障")
-        case "警犬": return qsTr("警犬")
-        case "水上单位": return qsTr("水上单位")
-        case "海岸警卫队": return qsTr("海岸警卫队")
-        default: return unit || qsTr("支援")
+    // Resolve legacy unit aliases before translating display text.
+    function supportUnitName(item) {
+        switch (unitKey(item)) {
+        case "air_unit": return message("air_unit", qsTr("空中单位"))
+        case "swat": return message("swat", qsTr("特警"))
+        case "tactical": return message("tactical", qsTr("战术单位"))
+        case "noose": return message("noose", qsTr("国安局"))
+        case "military": return message("military", qsTr("军方"))
+        case "tank": return message("tank", qsTr("坦克"))
+        case "roadblock": return message("roadblock", qsTr("路障"))
+        case "k9": return message("k9", qsTr("警犬"))
+        case "maritime": return message("maritime", qsTr("水上单位"))
+        case "coast_guard": return message("coast_guard", qsTr("海岸警卫队"))
+        default: return item.unit || message("support", qsTr("支援"))
         }
     }
     function stageLabel(item) {
-        const unit = item.unit
-        const name = supportUnitName(unit)
-        if (item.additional === true && item.noticeOnly === true) return qsTr("请求追加%1").arg(name)
-        const stage = item.stage, phase = supportPhase(stage,unit,item.direction)
-        if (unit === "路障") {
-            if (phase === "pending") return qsTr("路障待部署")
-            if (phase === "on_scene") return qsTr("路障已设置")
+        const unit = unitKey(item), name = supportUnitName(item)
+        const phase = supportPhase(item.stage,unit,item.direction)
+        if (item.additional === true && item.noticeOnly === true)
+            return message("additional", qsTr("请求追加%1").arg(name), {unit:name})
+        if (unit === "roadblock") {
+            if (phase === "pending") return message("roadblock_pending", qsTr("路障待部署"))
+            if (phase === "on_scene") return message("roadblock_set", qsTr("路障已设置"))
         }
         switch (phase) {
-        case "outbound_order": case "leaving": return unit === "空中单位"
-            ? qsTr("%1返航中").arg(name) : qsTr("%1撤离中").arg(name)
-        case "pending": return qsTr("等待%1").arg(name)
-        case "incoming": return qsTr("%1在途").arg(name)
-        case "on_scene": return qsTr("%1已到场").arg(name)
-        case "withdrawn": return qsTr("%1已撤离").arg(name)
-        case "unavailable": return qsTr("%1不可用").arg(name)
-        case "deploying": return qsTr("%1部署中").arg(name)
+        case "outbound_order": case "leaving": return message("leaving", unit === "air_unit"
+            ? qsTr("%1返航中").arg(name) : qsTr("%1撤离中").arg(name), {unit:name})
+        case "pending": return message(phase, qsTr("等待%1").arg(name), {unit:name})
+        case "incoming": return message(phase, qsTr("%1在途").arg(name), {unit:name})
+        case "on_scene": return message(phase, qsTr("%1已到场").arg(name), {unit:name})
+        case "withdrawn": return message(phase, qsTr("%1已撤离").arg(name), {unit:name})
+        case "unavailable": return message(phase, qsTr("%1不可用").arg(name), {unit:name})
+        case "deploying": return message(phase, qsTr("%1部署中").arg(name), {unit:name})
         case "reported": return ""
         default: return item.label || name
         }
     }
     function visibleSupportUnit(item) {
-        return item && ["空中单位","特警","战术单位","国安局","军方","坦克","路障","警犬","水上单位","海岸警卫队"].indexOf(item.unit) >= 0
+        return item && ["air_unit","swat","tactical","noose","military","tank","roadblock","k9","maritime","coast_guard"].indexOf(unitKey(item)) >= 0
     }
     readonly property var availableDeploymentItems: {
         if (!status || !status.deployments) return []
@@ -1438,12 +1446,12 @@ Item {
         return status.deployments.filter(function(item) {
             if (!item || !item.stage || item.stage === "reported" || !inputFact(item)) return false
             const until = Math.max(Number(item.updatedAt) + root.deploymentDurationSec,
-                                  Number(root.deploymentHoldUntil[item.unit + ":" + item.updatedAt] || 0))
+                                  Number(root.deploymentHoldUntil[unitKey(item) + ":" + item.updatedAt] || 0))
             if (root.currentTimeSec > until) return false
             return true
         }).slice().sort(function(a, b) {
-            return (ranks[root.supportPhase(a.stage,a.unit,a.direction)] ?? 99)
-                 - (ranks[root.supportPhase(b.stage,b.unit,b.direction)] ?? 99)
+            return (ranks[root.supportPhase(a.stage,root.unitKey(a),a.direction)] ?? 99)
+                 - (ranks[root.supportPhase(b.stage,root.unitKey(b),b.direction)] ?? 99)
         })
     }
     readonly property var availableSupportItems: availableDeploymentItems.concat(
@@ -1460,17 +1468,17 @@ Item {
     property real supportTransitionProgress: 0
     readonly property var deploymentItems: {
         const items = statusPresence.exiting ? retainedDeploymentItems
-            : settledDeployments.filter(item => availableDeploymentItems.some(current => current.unit === item.unit))
-        const order = {"空中单位":0,"战术单位":1,"特警":1,"国安局":1,"路障":3}
-        return items.slice().sort((a,b) => (order[a.unit] ?? 2)-(order[b.unit] ?? 2))
+            : settledDeployments.filter(item => availableDeploymentItems.some(current => unitKey(current) === unitKey(item)))
+        const order = {air_unit:0,tactical:1,swat:1,noose:1,roadblock:3}
+        return items.slice().sort((a,b) => (order[unitKey(a)] ?? 2)-(order[unitKey(b)] ?? 2))
     }
-    function supportKey(item) { return item.unit + (item.noticeOnly ? ":plan" : "") }
-    function supportSignature(item) { return supportKey(item)+":"+supportPhase(item.stage,item.unit,item.direction) }
+    function supportKey(item) { return unitKey(item) + (item.noticeOnly ? ":plan" : "") }
+    function supportSignature(item) { return supportKey(item)+":"+supportPhase(item.stage,unitKey(item),item.direction) }
     function settleSupport(item) {
         if (item.noticeOnly) return
-        const old = settledDeployments.find(value => value.unit === item.unit)
+        const old = settledDeployments.find(value => unitKey(value) === unitKey(item))
         if (JSON.stringify(old) === JSON.stringify(item)) return
-        settledDeployments = settledDeployments.filter(old => old.unit !== item.unit).concat([item])
+        settledDeployments = settledDeployments.filter(old => unitKey(old) !== unitKey(item)).concat([item])
     }
     function synchronizeSupport() {
         if (!presentationReady) return
@@ -1480,7 +1488,7 @@ Item {
             refreshStatusPresentation(); return
         }
         const items = availableSupportItems, seen = Object.assign({},supportSeen)
-        settledDeployments = settledDeployments.filter(old => availableDeploymentItems.some(item => item.unit === old.unit))
+        settledDeployments = settledDeployments.filter(old => availableDeploymentItems.some(item => unitKey(item) === unitKey(old)))
         supportQueue = supportQueue.filter(old => items.some(item => supportKey(item) === supportKey(old)))
         for (const item of items) {
             const signature = supportSignature(item), key = supportKey(item)
@@ -1588,15 +1596,15 @@ Item {
     ListModel { id: deploymentModel; dynamicRoles: true }
     function deploymentIndex(unit) {
         for (let i = 0; i < deploymentModel.count; i++)
-            if (deploymentModel.get(i).fact.unit === unit) return i
+            if (unitKey(deploymentModel.get(i).fact) === unit) return i
         return -1
     }
     function syncDeploymentModel() {
         if (!deploymentModel) return
-        const wanted = deploymentItems.map(item => item.unit)
+        const wanted = deploymentItems.map(item => unitKey(item))
         for (let i = deploymentModel.count-1; i >= 0; i--) {
             const row = deploymentModel.get(i)
-            if (wanted.indexOf(row.fact.unit) < 0) {
+            if (wanted.indexOf(unitKey(row.fact)) < 0) {
                 if (reducedMotion) deploymentModel.remove(i)
                 else if (!row.retiring) {
                     holdGeometry()
@@ -1605,7 +1613,7 @@ Item {
             }
         }
         deploymentItems.forEach(function(item, position) {
-            let index = deploymentIndex(item.unit)
+            let index = deploymentIndex(unitKey(item))
             const signature = JSON.stringify(item)
             if (index < 0) {
                 deploymentModel.insert(position, {fact: item, signature: signature, retiring: false, activeSlot: position})
@@ -1682,11 +1690,11 @@ Item {
         if (["报告目视","恢复目视","已恢复目视","visualconfirmed","visualregained","용의자발견","용의자재발견"].indexOf(key) >= 0) return "visual"
         return ""
     }
-    readonly property string captionVisualOnly: visualOnlyMessage(captionDisplayPlain)
+    readonly property string captionVisualOnly: visualOnlyMessage(caption?.sourceText || captionDisplayPlain)
     readonly property bool captionRedundant: hasAnyStatus && !captionProvisional && visualObj !== null
         && !visualStale && captionVisualOnly !== ""
         && (captionVisualOnly === "lost" ? visualState === "lost"
-            && (!/搜索|search|수색/i.test(captionDisplayPlain) || mergeSearch) : isVisualConfirmed)
+            && (!/搜索|search|수색/i.test(caption?.sourceText || captionDisplayPlain) || mergeSearch) : isVisualConfirmed)
     readonly property bool captionSuperseded: hasAnyStatus && !captionProvisional && visualObj !== null
         && captionVisualOnly !== "" && timedCaptionAt >= 0
         && timedCaptionAt < Number(visualObj.updatedAt)
@@ -1715,7 +1723,8 @@ Item {
     }
     function captionIsVisible(value) {
         if (!showCaption || !hasVideoArea || !value || value.visible === false || !captionPlain(value).trim()) return false
-        const plain = captionPlain(value), visual = visualOnlyMessage(plain)
+        if (captionRole(value) === "military") return true
+        const plain = value.sourceText || captionPlain(value), visual = visualOnlyMessage(plain)
         if (hasAnyStatus && value.provisional !== true && visualObj !== null && visual !== "") {
             if (!visualStale && (visual === "lost" ? visualState === "lost"
                 && (!/搜索|search|수색/i.test(plain) || mergeSearch) : isVisualConfirmed)) return false
@@ -1735,6 +1744,9 @@ Item {
     readonly property string captionSourceText: (caption && caption.sourceText) ? String(caption.sourceText) : ""
     readonly property string captionSpeakerRole: captionRole(caption)
     function speakerLabel(role) {
+        const localized = labelLocale && HudLanguage.base(labelLocale) !== "zh"
+            ? HudLanguage.text(labelLocale, role || "police") : ""
+        if (localized) return localized
         switch (role) {
         case "dispatcher": return qsTr("调度中心")
         case "officer": return qsTr("警员")
@@ -2467,7 +2479,7 @@ Item {
                                                 readonly property var modelData: fact
                                                 property real arrivalGlow: 0
                                                 FactPresence { id: deploymentPresence; source: depChip.retiring ? null : depChip.fact }
-                                                opacity: (root.supportTransitionActive && root.supportNotice && root.supportNotice.unit === modelData.unit
+                                                opacity: (root.supportTransitionActive && root.supportNotice && root.unitKey(root.supportNotice) === root.unitKey(modelData)
                                                     ? root.supportTransitionProgress : deploymentPresence.level) * (depChip.inactive ? 0.5 : 1)
                                                 transform: Translate { x: depChip.retiring ? 0 : 6*(1-deploymentPresence.level); y: deploymentPresence.lift }
                                                 function emphasizeArrival() {
@@ -2484,17 +2496,17 @@ Item {
                                                 }
                                                 Timer {
                                                     interval: 90; running: depChip.retiring && !root.reducedMotion
-                                                    onTriggered: root.finishDeploymentExit(depChip.modelData.unit)
+                                                    onTriggered: root.finishDeploymentExit(root.unitKey(depChip.modelData))
                                                 }
                                                 FactMotion {
                                                     id: deploymentMotion
-                                                    factKey: "deployment:" + depChip.modelData.unit
+                                                    factKey: "deployment:" + root.unitKey(depChip.modelData)
                                                     revision: JSON.stringify([depChip.modelData.stage, depChip.modelData.label,
                                                         depChip.modelData.updatedAt])
                                                 }
                                                 objectName: "policeDeploymentChip"
                                                 readonly property string st: String(modelData.stage)
-                                                readonly property string phase: root.supportPhase(st,modelData.unit,modelData.direction)
+                                                readonly property string phase: root.supportPhase(st,root.unitKey(modelData),modelData.direction)
                                                 readonly property bool urgent: phase === "on_scene"
                                                 readonly property bool fresh: root.isFreshEnough(modelData.updatedAt)
                                                 readonly property bool mobilizing: phase === "incoming"
@@ -2516,7 +2528,7 @@ Item {
                                                         width: root.clueIconSize; height: root.clueIconSize
                                                         anchors.verticalCenter: parent.verticalCenter
                                                         scale: 1 + 0.12*depChip.arrivalGlow
-                                                        ClueIcon { name: root.stageIcon(depChip.st,depChip.modelData.unit,depChip.modelData.direction) }
+                                                        ClueIcon { name: root.stageIcon(depChip.st,root.unitKey(depChip.modelData),depChip.modelData.direction) }
                                                         Image {
                                                             id: incomingArrow
                                                             visible: depChip.mobilizing
@@ -2540,7 +2552,7 @@ Item {
                                                     HudText {
                                                         objectName: "policeStageGlyph"
                                                         visible: false
-                                                        text: root.stageGlyph(depChip.st,depChip.modelData.unit,depChip.modelData.direction)
+                                                        text: root.stageGlyph(depChip.st,root.unitKey(depChip.modelData),depChip.modelData.direction)
                                                     }
                                                     HudText {
                                                         id: depLabel
@@ -2707,7 +2719,7 @@ Item {
                             spacing: 7
 
                             HudText {
-                                text: majorPresence.content ? root.stageGlyph(majorPresence.content.stage,majorPresence.content.unit,majorPresence.content.direction) : ""
+                                text: majorPresence.content ? root.stageGlyph(majorPresence.content.stage,root.unitKey(majorPresence.content),majorPresence.content.direction) : ""
                                 color: majorEventCard.isCritical ? root.wantedRed : root.cInkSecondary
                                 font.pixelSize: root.pxBody
                             }
@@ -2723,7 +2735,7 @@ Item {
 
                             HudText {
                                 visible: true
-                                text: majorPresence.content && root.isRoadblockUnit(majorPresence.content.unit) ? qsTr("路障") : qsTr("支援")
+                                text: majorPresence.content && root.isRoadblockUnit(root.unitKey(majorPresence.content)) ? qsTr("路障") : qsTr("支援")
                                 color: majorEventCard.isCritical ? root.cInkSecondary : root.cInkSecondary
                                 font.pixelSize: Math.max(11, root.pxMeta - 1)
                             }
@@ -3194,7 +3206,7 @@ Item {
                     HudText {
                         id: badgeNote
                         visible: false
-                        text: qsTr("暂定")
+                        text: root.message("provisional", qsTr("暂定"))
                     }
                 }
                 Column {
