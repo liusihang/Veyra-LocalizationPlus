@@ -905,7 +905,7 @@ Item {
             id: tickerText
             objectName: ticker.textObjectName
             readonly property rect inkBounds: metrics.tightBoundingRect(ticker.singleLine || "국")
-            x: ticker.motionAllowed && ticker.overflow > 0 ? -ticker.offset : Math.max(0,(ticker.width-width)/2)
+            x: -ticker.offset
             y: (ticker.height-inkBounds.height)/2-baselineOffset-inkBounds.y
             text: ticker.motionAllowed
                 ? (ticker.richText.replace(/<br\s*\/?>/gi," ") || root.escapeHtml(ticker.singleLine))
@@ -1924,12 +1924,11 @@ Item {
                                 width: parent.width
                                 spacing: 0
 
-                                // Keep the badge and the confirmed headline in
-                                // the same centered line, e.g. 追捕 重新目视.
+                                // Read the badge and confirmed headline in
+                                // one line, e.g. 追捕 重新目视.
                                 RowLayout {
                                     id: headerRow
                                     objectName: "policeStatusHeader"
-                                    x: (parent.width-width)/2
                                     width: Math.min(parent.width, implicitWidth)
                                     spacing: 10
                                     visible: root.visualObj !== null || root.searchObj !== null || root.wantedStyleObj !== null || !!root.displayedStatus?.action
@@ -1975,7 +1974,7 @@ Item {
                                         Layout.fillWidth: true
                                         visible: text.length > 0 && text !== wantedBadgeLabel.text
                                         text: root.headerLabel
-                                        horizontalAlignment: Text.AlignHCenter
+                                        horizontalAlignment: Text.AlignLeft
                                         color: root.isStandDown ? root.cText2 : root.cInkPrimary
                                         font.pixelSize: root.pxHeadline
                                         font.weight: Font.Bold
@@ -2014,7 +2013,7 @@ Item {
                                         Layout.topMargin: 4
                                         Layout.fillWidth: true
                                         text: root.mergeSearch ? qsTr("搜索通报") : root.searchLabel
-                                        horizontalAlignment: Text.AlignHCenter
+                                        horizontalAlignment: Text.AlignLeft
                                         color: root.cText2
                                         font.pixelSize: root.pxMeta
                                         elide: Text.ElideRight
@@ -2057,8 +2056,7 @@ Item {
                                     source: root.threatObj && !root.isStandDown ? root.threatObj : null
                                     Rectangle {
                                         objectName: "policeThreatChip"
-                                        x: (parent.width-width)/2
-                                        width: Math.min(parent.width, root.clueIconSize+root.clueGap+threatText.implicitWidth)
+                                        width: parent.width
                                         height: root.clueIconSize
                                         color: "transparent"
                                         opacity: threatMotion.level
@@ -2071,14 +2069,13 @@ Item {
                                         }
                                         ClueIcon { name: "clue-weapon"; anchors.verticalCenter: parent.verticalCenter }
                                         HudText {
-                                            id: threatText
                                             objectName: "policeThreatLabel"
                                             x: root.clueIconSize + root.clueGap
                                             width: parent.width - x
                                             anchors.verticalCenter: parent.verticalCenter
                                             text: threatBlock.presented ? root.threatLabel(threatBlock.presented) : ""
                                             color: root.cThreatInk
-                                            horizontalAlignment: Text.AlignHCenter
+                                            horizontalAlignment: Text.AlignLeft
                                             font.pixelSize: root.pxBody
                                             font.weight: Font.Bold
                                             elide: Text.ElideRight
@@ -2094,9 +2091,7 @@ Item {
                                     // Clue row: vehicle/foot icon · value (13 Medium) · age (11 @0.42)
                                     Item {
                                         id: mobilityRow
-                                        x: (parent.width-width)/2
-                                        width: Math.min(parent.width,root.clueIconSize+root.clueGap
-                                            +mobilityValue.implicitWidth+mobilityAge.implicitWidth+8)
+                                        width: parent.width
                                         height: root.clueIconSize
                                         opacity: mobilityMotion.level
                                         transform: Translate { y: mobilityMotion.lift }
@@ -2123,11 +2118,11 @@ Item {
                                             objectName: "policeMobilityValue"
                                             x: root.clueIconSize + root.clueGap
                                             anchors.verticalCenter: parent.verticalCenter
-                                            width: Math.max(0,parent.width-x-mobilityAge.implicitWidth-8)
+                                            width: Math.max(0,Math.min(implicitWidth,parent.width-x-mobilityAge.implicitWidth-8))
                                             text: root.mobilityText(mobilityBlock.presented)
                                             Accessible.name: root.mobilityText(mobilityBlock.presented) + (mobilityBlock.presented && mobilityBlock.presented.colorLabel
                                                 ? ", " + mobilityBlock.presented.colorLabel : "")
-                                            horizontalAlignment: Text.AlignHCenter
+                                            horizontalAlignment: Text.AlignLeft
                                             inkKey: "mobility"
                                             targetInk: mobilityBlock.presented ? root.factValueInk(mobilityBlock.presented.updatedAt, false) : root.cInkPrimary
                                             Rectangle { objectName: "policeVehicleHighlight"; anchors.fill: parent; radius: 1; color: "white"; opacity: mobilityMotion.highlight; z: -1 }
@@ -2157,9 +2152,7 @@ Item {
                                     // Clue row: source icon (cctv / tracker / location) · title · place · age
                                     Item {
                                         objectName: "policeLocationRow"
-                                        x: (parent.width-width)/2
-                                        width: Math.min(parent.width,root.clueIconSize+root.clueGap
-                                            +locationLabel.implicitWidth+locationValue.implicitWidth+locationAge.implicitWidth+16)
+                                        width: parent.width
                                         height: root.clueIconSize
                                         opacity: locationMotion.level
                                         transform: Translate { y: locationMotion.lift }
@@ -2190,7 +2183,7 @@ Item {
                                             objectName: "policeLocationValue"
                                             x: locationLabel.x + locationLabel.implicitWidth + 8
                                             anchors.verticalCenter: parent.verticalCenter
-                                            width: Math.max(0,parent.width-x-locationAge.implicitWidth-8)
+                                            width: Math.max(0,Math.min(implicitWidth,parent.width-x-locationAge.implicitWidth-8))
                                             text: locationBlock.presented ? locationBlock.presented.place : ""
                                             color: locationBlock.presented ? root.factValueInk(locationBlock.presented.updatedAt, false) : root.cInkPrimary
                                             font.family: root.uiFont
@@ -2237,8 +2230,7 @@ Item {
                                     // Suspect-count row (pair icon + Bold 13)
                                     Item {
                                         objectName: "policeSuspectsChip"
-                                        x: (parent.width-width)/2
-                                        width: Math.min(parent.width,root.clueIconSize+root.clueGap+susText.implicitWidth)
+                                        width: parent.width
                                         height: visible ? root.clueIconSize : 0
                                         visible: root.showSuspectsChip && root.suspectsObj !== null
                                         opacity: suspectsMotion.level
@@ -2316,12 +2308,10 @@ Item {
                                                 Rectangle {
                                                     objectName: "policePersonDivider"
                                                     visible: personAppearance.index > 0
-                                                    x: (parent.width-width)/2
                                                     width: 24; height: 1; color: root.cDivider
                                                 }
                                                 Row {
                                                     objectName: "policeAppearanceNameRow"
-                                                    x: (parent.width-width)/2
                                                     width: Math.min(parent.width,implicitWidth)
                                                     clip: true
                                                     spacing: 8
@@ -2349,13 +2339,11 @@ Item {
                                                 // Identity row (description / marking)
                                                 Item {
                                                     objectName: "policeAppearanceDescriptionRow"
-                                                    x: (parent.width-width)/2
-                                                    width: Math.min(parent.width,root.clueIconSize+root.clueGap+descriptionTicker.implicitWidth)
+                                                    width: parent.width
                                                     height: root.clueIconSize
                                                     visible: personAppearance.descriptionText.length > 0
                                                     ClueIcon { name: "clue-identity"; anchors.verticalCenter: parent.verticalCenter }
                                                     DispatchTicker {
-                                                        id: descriptionTicker
                                                         objectName: "policeAppearanceDescription"
                                                         textObjectName: "policeAppearanceDescriptionLine"
                                                         x: root.clueIconSize + root.clueGap
@@ -2376,8 +2364,7 @@ Item {
                                                 Item {
                                                     id: garmentArea
                                                     objectName: "policeClothingArea"
-                                                    x: (parent.width-width)/2
-                                                    width: Math.min(parent.width,root.clueIconSize+root.clueGap+garmentRow.implicitWidth)
+                                                    width: parent.width
                                                     height: root.clueIconSize
                                                     visible: personAppearance.fact.rows.length > 0
                                                     ClueIcon { name: "clue-outfit"; anchors.verticalCenter: parent.verticalCenter }
@@ -2518,9 +2505,7 @@ Item {
                                                 Item {
                                                     id: depRow
                                                     objectName: "policeDeploymentContent"
-                                                    x: (parent.width-width)/2
-                                                    width: Math.min(parent.width,root.clueIconSize+root.clueGap
-                                                        +depLabel.implicitWidth+depTime.implicitWidth+8)
+                                                    width: parent.width
                                                     height: supportUnits.rowHeight
                                                     opacity: deploymentMotion.level
                                                     transform: Translate { y: deploymentMotion.lift }
@@ -2587,9 +2572,9 @@ Item {
                                                 Item {
                                                     id: incomingTrack
                                                     visible: depChip.mobilizing
-                                                    x: depRow.x+depLabel.x
+                                                    x: depLabel.x
                                                     y: depRow.height + 3
-                                                    width: Math.max(0,depRow.width-depLabel.x)
+                                                    width: parent.width-x
                                                     height: 2
                                                     clip: true
                                                     Rectangle { anchors.fill: parent; color: Qt.rgba(1,1,1,0.14) }
@@ -2973,10 +2958,10 @@ Item {
         function measureWidth(value) {
             const metrics = root.captionFont(value.text) === root.uiFont ? chineseCaptionMetrics : englishCaptionMetrics
             const lead = speakerWidth(value.text ? root.speakerLabel(value.role) : "")
-            const primary = Math.ceil(metrics.advanceWidth(singleLine(value.text))) + (lead ? lead+inlineGap : 0)
+            const primary = metrics.advanceWidth(singleLine(value.text))
             const original = value.showEnglish ? sourceMetrics.advanceWidth(singleLine(value.sourceText)) : 0
             return Math.ceil(Math.min(maxWidth,Math.max(minWidth,
-                Math.max(primary,original)+2*horizontalPadding)))
+                Math.max(primary,original)+(lead ? lead+inlineGap : 0)+2*horizontalPadding)))
         }
         function fitWidth() {
             if (!ready || !active || !presented.text) return
@@ -2998,7 +2983,7 @@ Item {
         }
         function resizeFrame() {
             if (!ready || !active || switchPhase === "out") return
-            const w = measureWidth(presented), h = Math.ceil(captionLines.implicitHeight+16)
+            const w = measureWidth(presented), h = Math.ceil(captionRow.implicitHeight+16)
             if (root.reducedMotion || instantSize) {
                 widthMorph.stop(); heightMorph.stop()
                 frameWidthTarget = w; frameHeightTarget = h
@@ -3142,130 +3127,122 @@ Item {
                 opacity: 0.72 + 0.28*plate.channelPulse
             }
 
-            Column {
-                id: captionLines
-                x: (plate.width-width)/2
+            RowLayout {
+                id: captionRow
+                objectName: "policeCaptionMainRow"
+                x: plate.horizontalPadding
                 width: Math.max(0,plate.layoutWidth-2*plate.horizontalPadding)
                 anchors.verticalCenter: parent.verticalCenter
                 onImplicitHeightChanged: Qt.callLater(plate.resizeFrame)
-                spacing: 3
+                spacing: plate.inlineGap
 
-                // The label and caption share the center as a group. The
-                // smaller original line uses the entire plate beneath it.
-                RowLayout {
-                    id: captionRow
-                    objectName: "policeCaptionMainRow"
-                    x: (parent.width-width)/2
-                    width: Math.min(parent.width, plate.badgeReserve+plate.inlineGap+primaryTicker.implicitWidth)
-                    spacing: plate.inlineGap
+                // Keep the speaker beside the middle of the entire left-aligned
+                // dialogue block, including the original line in bilingual mode.
+                Item {
+                    id: badgeCol
+                    objectName: "policeCaptionIdentityLayer"
+                    opacity: plate.badgeLevel
+                    transform: Translate { y: plate.badgeShiftY }
+                    visible: !!plate.presented.text
+                    Layout.preferredWidth: plate.badgeReserve
+                    Layout.minimumWidth: plate.badgeReserve
+                    Layout.maximumWidth: plate.badgeReserve
+                    implicitHeight: Math.max(root.clueIconSize, Math.ceil(chineseCaptionMetrics.height))
+                    Layout.alignment: Qt.AlignVCenter
+                    // AFTER v4: no badge chip. Speaker icon (20) + "역할:" in the role colour,
+                    // the same size/weight as the line (GTA6 subtitle grammar).
                     Item {
-                        id: badgeCol
-                        objectName: "policeCaptionIdentityLayer"
-                        opacity: plate.badgeLevel
-                        transform: Translate { y: plate.badgeShiftY }
-                        visible: !!plate.presented.text
-                        Layout.preferredWidth: plate.badgeReserve
-                        Layout.minimumWidth: plate.badgeReserve
-                        Layout.maximumWidth: plate.badgeReserve
-                        implicitHeight: Math.ceil(chineseCaptionMetrics.height)
-                        Layout.alignment: Qt.AlignVCenter
-                        // AFTER v4: no badge chip. Speaker icon (20) + "역할:" in the role colour,
-                        // the same size/weight as the line (GTA6 subtitle grammar).
+                        id: channelBadge
+                        objectName: "policeCaptionBadge"
+                        anchors.fill: parent
                         Item {
-                            id: channelBadge
-                            objectName: "policeCaptionBadge"
+                            id: speakerContent
+                            objectName: "policeCaptionSpeakerContent"
                             anchors.fill: parent
-                            Item {
-                                id: speakerContent
-                                objectName: "policeCaptionSpeakerContent"
-                                anchors.fill: parent
-                                ClueIcon {
-                                    objectName: "policeCaptionSpeakerIcon"
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    name: root.speakerIcon(plate.presented.role)
-                                    opacity: 0.85 + 0.15*plate.iconPulse
-                                }
-                                Repeater {
-                                    model: root.subtitleShadowTaps
-                                    delegate: HudText {
-                                        required property var modelData
-                                        x: captionBadgeLabel.x + modelData[0]
-                                        y: captionBadgeLabel.y + modelData[1]
-                                        opacity: modelData[2]
-                                        text: captionBadgeLabel.text
-                                        textFormat: Text.PlainText
-                                        color: "#000000"
-                                        font: captionBadgeLabel.font
-                                    }
-                                }
-                                HudText {
-                                    id: captionBadgeLabel
-                                    objectName: "policeCaptionBadgeLabel"
-                                    x: root.clueIconSize + 6
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    text: plate.badgeText ? plate.badgeText + ":" : ""
+                            ClueIcon {
+                                objectName: "policeCaptionSpeakerIcon"
+                                anchors.verticalCenter: parent.verticalCenter
+                                name: root.speakerIcon(plate.presented.role)
+                                opacity: 0.85 + 0.15*plate.iconPulse
+                            }
+                            Repeater {
+                                model: root.subtitleShadowTaps
+                                delegate: HudText {
+                                    required property var modelData
+                                    x: captionBadgeLabel.x + modelData[0]
+                                    y: captionBadgeLabel.y + modelData[1]
+                                    opacity: modelData[2]
+                                    text: captionBadgeLabel.text
                                     textFormat: Text.PlainText
-                                    color: plate.presented.provisional ? root.cText2 : channelTone.value
-                                    font.pixelSize: root.pxCaption
-                                    font.weight: Font.Medium
+                                    color: "#000000"
+                                    font: captionBadgeLabel.font
                                 }
                             }
-                        }
-                        HudText {
-                            id: badgeNote
-                            visible: false
-                            text: qsTr("暂定")
+                            HudText {
+                                id: captionBadgeLabel
+                                objectName: "policeCaptionBadgeLabel"
+                                x: root.clueIconSize + 6
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: plate.badgeText ? plate.badgeText + ":" : ""
+                                textFormat: Text.PlainText
+                                color: plate.presented.provisional ? root.cText2 : channelTone.value
+                                font.pixelSize: root.pxCaption
+                                font.weight: Font.Medium
+                            }
                         }
                     }
-                    Item {
-                        objectName: "policeCaptionBodyLayer"
-                        opacity: plate.bodyLevel
-                        transform: Translate { x: plate.bodyShiftX }
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 0
-                        Layout.alignment: Qt.AlignVCenter
-                        implicitHeight: primaryTicker.implicitHeight
-
-                        DispatchTicker {
-                            id: primaryTicker
-                            objectName: "policeCaptionPrimaryTicker"
-                            layoutSettled: !widthMorph.running && !heightMorph.running
-                            width: parent.width
-                            text: plate.singleLine(plate.presented.text)
-                            richText: plate.presented.provisional ? plate.singleLine(plate.presented.richHtml) : root.escapeHtml(text)
-                            textObjectName: "policeCaptionPrimaryLine"
-                            color: root.cSubtitleText
-                            font.family: root.captionFont(text)
-                            font.pixelSize: root.pxCaption
-                            font.weight: Font.Medium
-                            shadowTaps: root.subtitleShadowTaps
-                            running: plate.active && plate.switchPhase !== "out"
-                            // Fit one complete pass inside the presenter's bounded
-                            // reading lifetime, including pauses at both ends.
-                            pixelsPerSecond: Math.max(42,overflow/Math.max(1,
-                                Math.min(60,Math.max(4,2.5+String(plate.presented.text).length/4))-3.2))
-                            resetKey: plate.presented.key
-                        }
+                    HudText {
+                        id: badgeNote
+                        visible: false
+                        text: qsTr("暂定")
                     }
                 }
-                DispatchTicker {
-                    objectName: "policeCaptionSourceTicker"
-                    visible: plate.presented.showEnglish && text.length > 0
-                    layoutSettled: !widthMorph.running && !heightMorph.running
-                    width: parent.width
-                    text: plate.singleLine(plate.presented.sourceText)
-                    textObjectName: "policeCaptionSourceLine"
-                    color: root.cInkPrimary
-                    opacity: 0.55*plate.bodyLevel
+                Column {
+                    objectName: "policeCaptionBodyLayer"
+                    opacity: plate.bodyLevel
                     transform: Translate { x: plate.bodyShiftX }
-                    font.family: root.englishFont
-                    font.pixelSize: root.pxSource
-                    font.weight: Font.Normal
-                    shadowTaps: root.subtitleShadowTaps
-                    running: plate.active && plate.switchPhase !== "out" && visible
-                    pixelsPerSecond: Math.max(42,overflow/Math.max(1,
-                        Math.min(60,Math.max(4,2.5+String(plate.presented.text).length/4))-3.2))
-                    resetKey: plate.presented.key
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignVCenter
+                    spacing: 3
+
+                    DispatchTicker {
+                        objectName: "policeCaptionPrimaryTicker"
+                        layoutSettled: !widthMorph.running && !heightMorph.running
+                        width: parent.width
+                        text: plate.singleLine(plate.presented.text)
+                        richText: plate.presented.provisional ? plate.singleLine(plate.presented.richHtml) : root.escapeHtml(text)
+                        textObjectName: "policeCaptionPrimaryLine"
+                        color: root.cSubtitleText
+                        font.family: root.captionFont(text)
+                        font.pixelSize: root.pxCaption
+                        font.weight: Font.Medium
+                        shadowTaps: root.subtitleShadowTaps
+                        running: plate.active && plate.switchPhase !== "out"
+                        // Fit one complete pass inside the presenter's bounded
+                        // reading lifetime, including pauses at both ends.
+                        pixelsPerSecond: Math.max(42,overflow/Math.max(1,
+                            Math.min(60,Math.max(4,2.5+String(plate.presented.text).length/4))-3.2))
+                        resetKey: plate.presented.key
+                    }
+                    DispatchTicker {
+                        objectName: "policeCaptionSourceTicker"
+                        visible: plate.presented.showEnglish && text.length > 0
+                        layoutSettled: !widthMorph.running && !heightMorph.running
+                        width: parent.width
+                        text: plate.singleLine(plate.presented.sourceText)
+                        textObjectName: "policeCaptionSourceLine"
+                        color: root.cInkPrimary
+                        opacity: 0.55
+                        font.family: root.englishFont
+                        font.pixelSize: root.pxSource
+                        font.weight: Font.Normal
+                        shadowTaps: root.subtitleShadowTaps
+                        running: plate.active && plate.switchPhase !== "out" && visible
+                        pixelsPerSecond: Math.max(42,overflow/Math.max(1,
+                            Math.min(60,Math.max(4,2.5+String(plate.presented.text).length/4))-3.2))
+                        resetKey: plate.presented.key
+                    }
                 }
             }
             Rectangle {

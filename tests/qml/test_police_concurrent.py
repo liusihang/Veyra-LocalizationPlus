@@ -67,14 +67,19 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
             for x in live():
                 zh,en=ticks[id(x)],english[id(x)]
                 primary_row=x.findChild(QQuickItem,'policeCaptionMainRow')
+                speaker=x.findChild(QQuickItem,'policeCaptionIdentityLayer')
+                dialogue=x.findChild(QQuickItem,'policeCaptionBodyLayer')
+                translation=zh.findChild(QQuickItem,'policeCaptionPrimaryLine')
                 original=en.findChild(QQuickItem,'policeCaptionSourceLine')
                 check(prefix+val(x,'presented')['role']+' has Chinese above smaller English without wrapping',
                     en.isVisible() and rect(zh).bottom()+2.9<=rect(en).top() and val(en,'font').pixelSize()<val(zh,'font').pixelSize()
-                    and val(zh.findChild(QObject,'policeCaptionPrimaryLine'),'lineCount')==1
+                    and val(translation,'lineCount')==1
                     and val(original,'lineCount')==1)
-                check(prefix+'speaker and translation form a centered group and original is independently centered',
-                      abs(rect(primary_row).center().x()-rect(x).center().x())<.51
-                      and abs(rect(original).center().x()-rect(x).center().x())<.51)
+                check(prefix+'bilingual lines share the text column left edge and the speaker is centered vertically',
+                      abs(rect(primary_row).left()-rect(x).left()-14)<.51
+                      and abs(rect(translation).left()-rect(dialogue).left())<.51
+                      and abs(rect(original).left()-rect(dialogue).left())<.51
+                      and abs(rect(speaker).center().y()-rect(dialogue).center().y())<.51)
             two_officer=cue('officer-two','officer','我正在后方跟进。','I am following behind.')
             apply([one,two_officer])
             check(prefix+'two officers are never merged by their shared role or resource channel',len(live())==2 and all(val(x,'presented')['role']=='officer' for x in live()))
