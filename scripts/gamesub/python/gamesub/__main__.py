@@ -20,6 +20,13 @@ def main(argv=None):
     p.add_argument('--language-root',action='append',default=[],help='GameSub root for local packs, in priority order')
     sub=p.add_subparsers(dest='cmd',required=True)
     sub.add_parser('devices'); sub.add_parser('list')
+    from .subtitle_updates import DEFAULT_INDEX
+    updates = sub.add_parser('update-subtitles', help='Update a language pack while the player is closed')
+    updates.add_argument('--index', default=DEFAULT_INDEX)
+    updates.add_argument('--install-root', required=True, help='GameSub folder containing languages/')
+    updates.add_argument('--resource', help='Update just this resource')
+    updates.add_argument('--tier', default='approved', choices=('approved', 'community'))
+    updates.add_argument('--force-full', action='store_true', help='Repair by reinstalling the baseline')
     sub.add_parser('veyra-worker', help='从 Veyra 管道读取 PCM 并输出字幕状态')
     listen=sub.add_parser('listen', help='从音频输入实时识别并显示字幕')
     listen.add_argument('--device',type=device_id,required=True,help='devices 列出的录音编号或扬声器回环 ID（loopback:编号）')
@@ -42,8 +49,20 @@ def main(argv=None):
     if a.cmd=='veyra-worker':
         from .veyra_worker import run
         return run(a.db,a.config,a.resources,a.language,language_roots=a.language_root)
+    if a.cmd == 'update-subtitles':
+        import sqlite3
+        from .subtitle_updates import update
+        if not a.resources:
+            p.error('update-subtitles requires --resources before the subcommand')
+        try:
+            result = update(a.resources, a.install_root, a.language, a.index, a.tier, a.resource,
+                            force_full=a.force_full)
+        except (OSError, EOFError, ValueError, sqlite3.Error) as exc:
+            p.exit(1, f'error: {exc}\n')
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return int(any(item['mode'] == 'incompatible-audio' for item in result.values()))
     if a.resources:
-        p.error('--resources is currently supported by veyra-worker')
+        p.error('--resources is supported by veyra-worker and update-subtitles')
     c=Config.load(a.config)
     if a.cmd in ('listen','replay'):
         if not 0<=a.port<=65535: p.error('--port 应为 0–65535')

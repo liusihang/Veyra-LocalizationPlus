@@ -1,0 +1,54 @@
+# Install or update a GameSub subtitle pack
+
+Use a Veyra build that includes GameSub subtitle language selection. The
+recognition library and subtitle pack must target the same audio revision.
+
+1. Extract the chosen language ZIP into `GameSub/languages/`. For example, the
+   police database should end up at
+   `GameSub/languages/zh-Hans/police_unified.sqlite`. Select the language in
+   Veyra's GameSub settings.
+2. For a subsequent update, close Veyra and any standalone GameSub worker.
+   Run the updater from the GameSub directory containing the runtime, then
+   reopen Veyra. The restarted worker reads the updated database with a fresh
+   subtitle cache. The updater never downloads recognition assets.
+3. If the installed audio version is incompatible, keep using the matching
+   old subtitle pack or separately update the recognition library. If a patch
+   is unavailable or corrupt, the updater downloads the full database for
+   that one resource. Use `--force-full` to request that recovery directly.
+
+Example PowerShell commands, using the GameSub directory that actually owns
+your active `resources.json` and `languages` directory. In a versioned portable
+installation, the runtime and recognition manifest may live in different
+GameSub roots.
+
+```powershell
+$gameSub = 'D:\Veyra\GameSub'
+& "$gameSub\runtime\python.exe" -m gamesub `
+  --resources "$gameSub\resources.json" --language zh-Hans update-subtitles `
+  --install-root "$gameSub" --resource police_unified
+```
+
+Omit `--resource` to check all matching resources in that language. The
+default index is the latest stable release of
+[GTAVI-LocalizationPlus-Translations](https://github.com/liusihang/GTAVI-LocalizationPlus-Translations/releases).
+Use `--index path\to\index.json` for a verified local staging release or an
+explicitly trusted HTTPS index. Use `--tier community` for a community installation
+if that stream is available; a tier switch requires an explicit reinstall.
+The updater installs into the named `--install-root`. Target the same root that
+Veyra uses for that locale, especially when a portable user directory overrides
+the player directory.
+
+After the one-time baseline upgrade, the updater uses the local SQLite version
+and downloads a verified chain only if it is smaller than the current resource
+baseline. The recognition library is read only for its binding. The updater
+does not run automatically on launch. Local files from verified downloads can
+also be tested with no network. Recovery keeps the existing SQLite until the
+replacement is complete, and corrupt or incompatible assets never change its
+revision.
+
+Subtitle language is independent of display mode and Veyra UI language.
+Automatic follows the selected UI locale; Chinese UI retains its CHS/CHT
+defaults. An explicitly selected subtitle language falls back to a permitted
+variant for a missing resource, then original text. Missing individual
+translations fall back directly to original text. A bad optional subtitle
+resource is reported independently of the recognition channel.
