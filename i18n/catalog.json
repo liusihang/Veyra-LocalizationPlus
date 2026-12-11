@@ -58817,18 +58817,18 @@
    "tr": "Konuşma tanıma veritabanı güncellemesi var"
   },
   {
-   "zh": "语音识别库有更新，请在 LocalizationPlus 设置查看",
+   "zh": "语音识别库有更新，请在「游戏字幕增强」设置查看",
    "src": "src/ui/GameSubUpdates.h",
-   "zh-TW": "語音辨識庫有更新，請在 LocalizationPlus 設定查看",
-   "en": "A speech recognition database update is available in LocalizationPlus settings",
-   "ja": "LocalizationPlus の設定に音声認識データベースの更新があります",
-   "ko": "LocalizationPlus 설정에서 음성 인식 데이터베이스 업데이트를 확인하세요",
-   "es": "Hay una actualización de la base de reconocimiento de voz en los ajustes de LocalizationPlus",
-   "fr": "La mise à jour de la base de reconnaissance vocale est disponible dans les paramètres de LocalizationPlus",
-   "de": "In den LocalizationPlus-Einstellungen ist ein Update für die Spracherkennungsdatenbank verfügbar",
-   "pt-BR": "Há uma atualização do banco de reconhecimento de voz nas configurações do LocalizationPlus",
-   "ru": "В настройках LocalizationPlus доступно обновление базы распознавания речи",
-   "tr": "LocalizationPlus ayarlarında konuşma tanıma veritabanı güncellemesi var"
+   "zh-TW": "語音辨識庫有更新，請在 「遊戲字幕增強」 設定查看",
+   "en": "A speech recognition database update is available in “Game Subtitle Enhancement” settings",
+   "ja": "「ゲーム字幕強化」 の設定に音声認識データベースの更新があります",
+   "ko": "“게임 자막 강화” 설정에서 음성 인식 데이터베이스 업데이트를 확인하세요",
+   "es": "Hay una actualización de la base de reconocimiento de voz en los ajustes de “Mejora de subtítulos del juego”",
+   "fr": "La mise à jour de la base de reconnaissance vocale est disponible dans les paramètres de « Amélioration des sous-titres de jeu »",
+   "de": "Ein Update für die Spracherkennungsdatenbank ist unter „Spieluntertitel-Erweiterung“ verfügbar.",
+   "pt-BR": "Há uma atualização do banco de reconhecimento de voz nas configurações do “Aprimoramento de legendas de jogo”",
+   "ru": "В настройках «Улучшение игровых субтитров» доступно обновление базы распознавания речи",
+   "tr": "“Oyun Altyazı Geliştirme” ayarlarında konuşma tanıma veritabanı güncellemesi var"
   },
   {
    "zh": "语音识别文件校验失败，请重新下载",

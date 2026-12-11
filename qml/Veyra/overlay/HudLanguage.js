@@ -66,6 +66,10 @@ function cardFontLocale(locale) {
 function hasHan(text) { return /[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u.test(String(text || "")) }
 function hasKana(text) { return /[\u3041-\u3096\u30a1-\u30fa\uff66-\uff9d]/.test(String(text || "")) }
 function hasHangul(text) { return /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/.test(String(text || "")) }
+// Han appears in Japanese and Korean too. Keep those runs on their own style.
+function isChineseCaption(text, locale) {
+    return hasHan(text) && base(locale) !== "ja" && !hasKana(text) && !hasHangul(text)
+}
 function isRtl(locale) { return ["ar","fa","ur","he"].indexOf(base(locale)) !== -1 }
 
 function captionFamily(locale, arabicFont) {

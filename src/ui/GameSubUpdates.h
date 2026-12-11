@@ -219,7 +219,7 @@ private:
             database_ = output.value(QStringLiteral("database")).toObject().toVariantMap();
             if (plugin_) emit updateOffered();
             if (!database_.isEmpty())
-                emit notice(tr("语音识别库有更新，请在 LocalizationPlus 设置查看"), false);
+                emit notice(tr("语音识别库有更新，请在「游戏字幕增强」设置查看"), false);
             else if (!plugin_ && manual_)
                 emit notice(status == QStringLiteral("disabled") ? tr("字幕组件更新检查已停用")
                            : pending() ? tr("字幕组件更新已下载，下次启动生效") : tr("字幕组件已是最新"), false);

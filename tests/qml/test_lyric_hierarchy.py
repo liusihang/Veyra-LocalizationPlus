@@ -2,6 +2,7 @@
 """Exercise lyric sizing, spacing and motion on Qt Quick."""
 import argparse
 import json
+from PySide6.QtCore import QPointF
 from pathlib import Path
 from test_radio_lyrics import (capture_overlay, QGuiApplication, QFontDatabase, QQmlApplicationEngine,
     QObject, QUrl, QRectF, QFont, descendants, settle, song, value, qVersion)
@@ -93,15 +94,26 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
               value(timer, 'running') == (position in ('left', 'right')))
         check(position + ' drum keeps front glyphs uncompressed',
               abs(value(rows[1], 'wheelCompression')-1) < 1e-6)
-        check(position + ' expected neighbor projection', all(
-              (value(row, 'wheelCompression')==1 if side else 0 < value(row, 'wheelCompression') < .85)
-              for row in (rows[0], rows[2])))
+        for row in (rows[0], rows[2]):
+            neighbor = next(x for x in row.childItems() if x.objectName() == 'neighborLyric')
+            check(position + ' Chinese neighbors stay white and keep natural glyph proportions',
+                  value(neighbor, 'color').name() == '#fafafa' and value(row, 'wheelCompression') == 1)
+        if not side:
+            show(position, displayMode=1, reducedMotion=False)
+            check(position + ' non-Chinese neighbors keep their existing projection',
+                  all(0 < value(row, 'wheelCompression') < .85 for row in (rows[0], rows[2])))
+            show(position, reducedMotion=False)
         show(position, index=4, reducedMotion=False)
         incoming = item(prefix+'4')
         check(position + ' incoming type moves continuously toward the front',
               0 < value(incoming, 'wheelPhase') < 1 and
-              ((.66 < incoming.scale() < 1 and .45 < incoming.opacity() < 1 and value(incoming,'wheelCompression')==1)
-               if side else 0 < value(incoming, 'wheelCompression') < 1))
+              value(incoming, 'wheelCompression') == 1
+              and (.66 < incoming.scale() < 1 and .45 < incoming.opacity() < 1 if side
+                   else .66 < incoming.scale() < 1))
+        x = incoming.mapToScene(QPointF(100, 0)) - incoming.mapToScene(QPointF())
+        y = incoming.mapToScene(QPointF(0, 100)) - incoming.mapToScene(QPointF())
+        check(position + ' moving Chinese lyric keeps original glyph aspect ratio',
+              abs(x.x() - y.y()) < .1)
         if side:
             outgoing=item(prefix+'3')
             original=next(x for x in outgoing.childItems() if x.objectName()=='lyricOriginal3')

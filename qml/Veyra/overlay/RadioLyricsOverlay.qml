@@ -63,7 +63,9 @@ Item {
     function hasHan(text) {
         return /[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u.test(text)
     }
+    function chineseCaption(text) { return HudLanguage.isChineseCaption(text, locale) }
     function lyricFont(text) {
+        if (chineseCaption(text)) return uiFont
         return HudLanguage.base(locale) === "zh" ? (hasHan(text) ? uiFont : englishFont) : HudLanguage.captionFamily(locale, arabicFont.name)
     }
     function lyricSize(text) { return hasHan(text) ? mainFontPx : englishFontPx }
@@ -333,7 +335,10 @@ Item {
             : cueNumber-root.displayedScrollIndex
         readonly property real wheelAngle: Math.max(-76,Math.min(76,wheelPhase*38))*Math.PI/180
         readonly property real wheelTravel: Math.sin(wheelAngle)/Math.sin(38*Math.PI/180)
-        readonly property real wheelCompression: inSideColumn || root.reducedMotion ? 1 : Math.cos(wheelAngle)
+        // Keep the arc travel and uniform size changes, without squeezing Chinese glyphs.
+        readonly property real wheelCompression: inSideColumn || root.reducedMotion
+            || root.chineseCaption(primaryText) || (showOriginal && root.chineseCaption(sourceText))
+            ? 1 : Math.cos(wheelAngle)
         readonly property real frontness: Math.max(0,1-Math.abs(wheelPhase))
         readonly property real wheelScale: 1-(1-root.nextLyricScale)*(1-frontness)
             -(root.nextLyricScale-root.pastLyricScale)*Math.min(1,Math.max(0,-wheelPhase))
@@ -414,7 +419,7 @@ Item {
             font.family:root.lyricFont(text)
             font.pixelSize:Math.max(1,Math.floor(root.lyricSize(text)*line.fontFit))
             font.weight:Font.Normal
-            color:line.current ? "#FAFAFA" : "#E5E5E5"
+            color:line.current || root.chineseCaption(text) ? "#FAFAFA" : "#E5E5E5"
             strongOutline:line.current
             horizontalAlignment:line.rowHorizontal || root.position === "top" ? Text.AlignHCenter
                 : root.position === "right" ? Text.AlignRight : Text.AlignLeft
@@ -430,7 +435,7 @@ Item {
             text:line.sourceText; textFormat:Text.PlainText
             font.family:root.lyricFont(text); font.pixelSize:Math.max(1,Math.floor(root.secondarySize(text)*line.fontFit))
             font.italic:!root.hasHan(text)
-            font.weight:Font.Normal; color:"#E5E5E5"; strongOutline:line.current
+            font.weight:Font.Normal; color:root.chineseCaption(text) ? "#FAFAFA" : "#E5E5E5"; strongOutline:line.current
             horizontalAlignment:primaryLine.horizontalAlignment
             wrapMode:Text.Wrap
             maximumLineCount:line.inSideColumn && line.current ? root.sideLineLimits[1] : 1
@@ -581,11 +586,11 @@ Item {
                         width:Math.min(implicitWidth,parent.width-equalizer.width-12)
                         text:root.hasTrack ? String(root.music.title || "") : ""
                         textFormat:Text.PlainText
-                        font.family:root.hasHan(text)
+                        font.family:root.chineseCaption(text) ? root.uiFont : root.hasHan(text)
                             ? (chineseMedium.status === FontLoader.Ready ? chineseMedium.name : root.uiFont)
                             : (englishMedium.status === FontLoader.Ready ? "Roboto Condensed" : root.englishFont)
-                        font.pixelSize:root.mainFontPx*.75; font.weight:Font.Medium
-                        color:"#E5E5E5"; opacity:.82; style:Text.Outline; styleColor:"#141418"
+                        font.pixelSize:root.mainFontPx*.75; font.weight:root.chineseCaption(text) ? Font.Normal : Font.Medium
+                        color:root.chineseCaption(text) ? "#FAFAFA" : "#E5E5E5"; opacity:.82; style:Text.Outline; styleColor:"#141418"
                         horizontalAlignment:root.position === "left" ? Text.AlignLeft : Text.AlignRight
                         wrapMode:Text.Wrap; maximumLineCount:2; elide:Text.ElideRight
                     }
@@ -593,7 +598,7 @@ Item {
                 Text {
                     objectName:"songArtist"; width:parent.width; text:root.hasTrack ? String(root.music.artist || "") : ""
                     textFormat:Text.PlainText; font.family:root.lyricFont(text); font.pixelSize:root.mainFontPx*.5625; font.weight:Font.Normal
-                    color:"#C4C4C8"; opacity:.65; style:Text.Outline; styleColor:"#141418"
+                    color:root.chineseCaption(text) ? "#FAFAFA" : "#C4C4C8"; opacity:.65; style:Text.Outline; styleColor:"#141418"
                     horizontalAlignment:root.position === "left" ? Text.AlignLeft : Text.AlignRight
                     wrapMode:Text.Wrap; maximumLineCount:2; elide:Text.ElideRight
                 }

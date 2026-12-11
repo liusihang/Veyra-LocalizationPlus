@@ -372,8 +372,9 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
           val(source,'font').pixelSize() == 16 < val(ticker(),'font').pixelSize() == 20
           and source.width() == ticker().width() and source.x() == ticker().x())
     chinese_font, english_font = (QFontInfo(val(line, 'font')) for line in (text_line, source_line))
-    check('Chinese uses the i18UI face at medium weight; English stays smaller and regular',
-          'spoqa' in chinese_font.family().lower() and val(text_line,'font').weight() == 500
+    check('Chinese is regular white at full width; English stays smaller and regular',
+          chinese_font.family() == 'Source Han Sans SC' and val(text_line,'font').weight() == 400
+          and val(text_line,'color').name() == '#fafafa' and val(ticker(),'xStretch') == 1
           and 'spoqa' in english_font.family().lower() and val(source_line,'font').weight() == 400)
     for role in ('officer','dispatcher'):
         apply(base,dict(bilingual,speakerRole=role))

@@ -386,9 +386,9 @@ Window {
 
     # 1. Verify top-level menu entry exists and navigates to sec-gamesub.
     sections = val(page, 'sections')
-    check('top-level nav contains gamesub', any(s.get('id') == 'gamesub' and s.get('label') == 'LocalizationPlus' for s in sections))
+    check('top-level nav contains gamesub', any(s.get('id') == 'gamesub' and s.get('label') == '游戏字幕增强' for s in sections))
     nav = win.findChild(QQuickItem, 'settings-navigation')
-    nav_label = next(item for item in descendants(nav) if val(item, 'text') == 'LocalizationPlus')
+    nav_label = next(item for item in descendants(nav) if val(item, 'text') == '游戏字幕增强')
     click_item(nav_label)
     check('clicking top-level nav activates gamesub section', val(page, 'section') == 'gamesub')
     sec = win.findChild(QQuickItem, 'sec-gamesub')

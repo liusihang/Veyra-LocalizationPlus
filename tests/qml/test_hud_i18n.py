@@ -207,7 +207,11 @@ Window {
             chinese = next(p for p in plates if as_dict(p, "presented")["text"] == "快到路口了。")
             ticker = lambda p: p.findChild(QQuickItem, "policeCaptionPrimaryTicker")
             assert ticker(korean).property("font").family().lower().startswith("suit"), case
-            assert "spoqa" in ticker(chinese).property("font").family().lower(), case
+            chinese_ticker = ticker(chinese)
+            assert chinese_ticker.property("font").family() == "Source Han Sans SC", case
+            assert chinese_ticker.property("font").weight() == QFont.Normal, case
+            assert chinese_ticker.property("color").name() == "#fafafa", case
+            assert chinese_ticker.property("xStretch") == 1, case
             icons = [p.findChild(QQuickItem, "policeCaptionSpeakerIcon") for p in plates]
             assert {i.property("name") for i in icons} == {"speaker-dispatcher", "speaker-military", "speaker-air-unit"}, case
             assert all(i.property("assetReady") for i in icons), case
@@ -221,7 +225,7 @@ Window {
     assert not warnings, warnings
     for _, win, _, _, _ in scenes:
         win.close()
-    print("HUD i18n: 6 interface languages, both corners, region-specific card fonts and unchanged radio fonts")
+    print("HUD i18n: 6 interface languages, both corners, region-specific card fonts and normal Chinese radio type")
 
 
 if __name__ == "__main__":

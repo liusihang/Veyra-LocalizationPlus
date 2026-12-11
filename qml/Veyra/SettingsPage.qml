@@ -70,7 +70,7 @@ VPage {
         { id: "play",   label: qsTr("播放与解码"), icon: "play" },
         { id: "record", label: qsTr("录制与摄像机"), icon: "video" },
         { id: "sub",    label: qsTr("字幕与翻译"), icon: "type" },
-        { id: "gamesub", label: "LocalizationPlus", icon: "cc" },
+        { id: "gamesub", label: qsTr("游戏字幕增强"), icon: "cc" },
         { id: "audio",  label: qsTr("音频"), icon: "vol" },
         { id: "perf",   label: qsTr("性能与诊断"), icon: "gauge" },
         { id: "compat", label: qsTr("兼容"), icon: "monitor" },
@@ -981,7 +981,7 @@ VPage {
                     readonly property bool customHudAvailable: veyra.gameSubHudConfig?.version === 1
                     readonly property bool customHudRequested: Number(veyra.preferences.gameSubCustomHudEnabled ?? 0) === 1
                     readonly property bool customHudActive: customHudAvailable && customHudRequested
-                    VH1 { text: "LocalizationPlus" }
+                    VH1 { text: qsTr("游戏字幕增强") }
                     Text {
                         text: qsTr("实时监听游戏音频，为原本缺少字幕的电台播客、音乐歌词、街头路人对话和警用电台补充字幕与战术 HUD。4 类字幕可独立开关并分别调整样式。")
                         color: Theme.t2

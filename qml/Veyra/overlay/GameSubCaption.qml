@@ -30,21 +30,33 @@ Item {
     FontLoader { id: spoqaRegular; source: "fonts/SpoqaHanSansNeo-Regular.ttf" }
     FontLoader { id: suitMedium; source: "fonts/SUIT-Medium.ttf" }
     FontLoader { id: suitRegular; source: "fonts/SUIT-Regular.ttf" }
+    FontLoader { id: chineseRegular; source: "fonts/SourceHanSansSC-Regular.otf" }
+    readonly property bool npc: caption?.source === "npc"
+    readonly property string chineseFont: Qt.platform.os === "windows" || chineseRegular.status !== FontLoader.Ready
+        ? "Microsoft YaHei UI" : chineseRegular.name
     readonly property bool koreanPrimary: !rtl && HudLanguage.hasHangul(primary) && suitMedium.status === FontLoader.Ready
     readonly property bool koreanSecondary: !rtl && HudLanguage.hasHangul(secondary) && suitRegular.status === FontLoader.Ready
-    property string uiFont: rtl ? HudLanguage.captionFamily(locale, arabicFont.name)
-        : koreanPrimary ? suitMedium.name
+    readonly property bool chinesePrimary: HudLanguage.isChineseCaption(primary, locale)
+    readonly property bool chineseSecondary: HudLanguage.isChineseCaption(secondary, locale)
+    property string uiFont: chinesePrimary ? chineseFont
+        : rtl ? HudLanguage.captionFamily(locale, arabicFont.name)
+        : koreanPrimary ? suitMedium.name : npc ? chineseFont
         : spoqaMedium.status === FontLoader.Ready ? spoqaMedium.name : "Malgun Gothic"
-    readonly property string uiFontRegular: koreanSecondary ? suitRegular.name : spoqaRegular.status === FontLoader.Ready ? spoqaRegular.name : uiFont
+    // Use the normal Latin apostrophe and punctuation advances in the source line.
+    readonly property string uiFontRegular: chineseSecondary ? chineseFont
+        : koreanSecondary ? suitRegular.name : !rtl && npc ? Qt.application.font.family
+        : spoqaRegular.status === FontLoader.Ready ? spoqaRegular.name : uiFont
     readonly property int mediumWeight: koreanPrimary || spoqaMedium.status === FontLoader.Ready ? Font.Medium : Font.Bold
-    // Width 93% (applied as a horizontal scale; line width is divided by it so
-    // wrapping still fits the band), tracking +2%, body #F5F5F5, black outline.
-    readonly property real stretch: rtl ? 1 : 0.93
-    readonly property real tracking: rtl ? 0 : 0.02
+    // Chinese keeps its native advances on each line, even in a bilingual pair.
+    readonly property real stretch: rtl || npc || chinesePrimary ? 1 : 0.93
+    readonly property real tracking: rtl || npc || chinesePrimary ? 0 : 0.02
+    readonly property real sourceStretch: rtl || npc || chineseSecondary ? 1 : 0.93
+    readonly property real sourceTracking: rtl || npc || chineseSecondary ? 0 : 0.02
     // Shadow #000 @0.60 blur 3: the UI is drawn by the software scenegraph, where
     // MultiEffect does not run, so it is built from offset black copies
     // (inner ring r1.5 + outer ring r3 ≈ gaussian falloff). [dx, dy, opacity]
     readonly property var shadowTaps: {
+        if (npc) return [] // Original NPC treatment: a crisp outline without a soft shadow.
         const taps = []
         for (let i = 0; i < 8; ++i) {
             const a = i*Math.PI/4
@@ -53,8 +65,8 @@ Item {
         }
         return taps
     }
-    // Speaker/prefix ink: NPC #98F0D0 (GTA6 resident), radio/podcast #F38DBD.
-    readonly property color prefixInk: caption && caption.source === "npc" ? "#98F0D0" : "#F38DBD"
+    // Only the source label is tinted; NPC keeps its original pale yellow.
+    readonly property color prefixInk: npc ? "#F7E6A5" : "#F38DBD"
     focus: false
     activeFocusOnTab: false
     enabled: false
@@ -86,6 +98,8 @@ Item {
                 styleColor: face.styleColor
                 horizontalAlignment: face.horizontalAlignment
                 verticalAlignment: face.verticalAlignment
+                lineHeightMode: face.lineHeightMode
+                lineHeight: face.lineHeight
                 wrapMode: face.wrapMode
                 maximumLineCount: face.maximumLineCount
                 elide: face.elide
@@ -163,7 +177,7 @@ Item {
             objectName: "gameSubTextBlock"
             width: parent.width
             y: root.placement ? 4*root.customScale : root.position === "top" ? 2 : Math.max(0,parent.height-height-2)
-            spacing: 2*root.customScale
+            spacing: (root.npc ? 3 : 2)*root.customScale
             Item {
                 width: parent.width
                 height: root.rtl ? Math.ceil(Math.max(primaryLine.contentHeight,
@@ -192,7 +206,7 @@ Item {
                             wrapMode: primaryLine.wrapMode; maximumLineCount: primaryLine.maximumLineCount; elide: primaryLine.elide
                         }
                     }
-                    Text {
+                    CaptionText {
                         id: primaryLine
                         objectName: "gameSubPrimaryLine"
                         // Reserve the drawn baselines, not the extra leading of an RTL fallback face.
@@ -203,11 +217,12 @@ Item {
                         textFormat: root.rtl ? Text.PlainText : Text.StyledText
                         // Prefix and line share size/weight; only "prefix:" is tinted.
                         text: root.rtl ? plainText : (root.prefix ? '<font color="'+root.prefixInk+'">'+root.escaped(root.prefix)+'</font>' : '') + root.escaped(root.primary)
-                        color: "#F5F5F5"
+                        outlineText: root.rtl ? plainText : root.escaped(plainText)
+                        color: root.npc || root.chinesePrimary ? "#FAFAFA" : "#F5F5F5"
                         font.family: root.uiFont; font.pixelSize: root.fontPx
-                        font.weight: root.rtl ? Font.Normal : root.mediumWeight
+                        font.weight: root.rtl || root.chinesePrimary || (root.npc && !root.koreanPrimary)
+                            ? Font.Normal : root.mediumWeight
                         font.letterSpacing: root.fontPx*root.tracking
-                        style: Text.Outline; styleColor: "#000000"
                         horizontalAlignment: Text.AlignHCenter
                         lineHeightMode: root.rtl ? Text.FixedHeight : Text.ProportionalHeight
                         lineHeight: root.rtl ? root.fontPx * 1.45 : 1
@@ -221,15 +236,15 @@ Item {
                 visible: root.showSecondary
                 Item {
                     id: originalScaled
-                    width: parent.width/root.stretch
+                    width: parent.width/root.sourceStretch
                     height: parent.height
                     x: (parent.width-width)/2
-                    transform: Scale { origin.x: originalScaled.width/2; xScale: root.stretch }
+                    transform: Scale { origin.x: originalScaled.width/2; xScale: root.sourceStretch }
                     Repeater {
                         model: root.shadowTaps
                         delegate: Text {
                             required property var modelData
-                            x: modelData[0]/root.stretch; y: modelData[1]; opacity: modelData[2]
+                            x: modelData[0]/root.sourceStretch; y: modelData[1]; opacity: modelData[2]
                             width: originalLine.width
                             text: originalLine.text
                             textFormat: Text.PlainText
@@ -239,17 +254,16 @@ Item {
                             wrapMode: originalLine.wrapMode; maximumLineCount: 1; elide: originalLine.elide
                         }
                     }
-                    Text {
+                    CaptionText {
                         id: originalLine
                         objectName: "gameSubOriginalLine"
                         width: parent.width
                         text: root.secondary
                         textFormat: Text.PlainText
-                        color: "#FFFFFF"
-                        font.family: root.rtl ? Qt.application.font.family : root.uiFontRegular; font.pixelSize: root.fontPx*.80
+                        color: root.chineseSecondary ? "#FAFAFA" : root.npc ? "#E5E5E5" : "#FFFFFF"
+                        font.family: root.rtl && !root.chineseSecondary ? Qt.application.font.family : root.uiFontRegular; font.pixelSize: root.fontPx*.80
                         font.weight: Font.Normal
-                        font.letterSpacing: root.fontPx*.80*root.tracking
-                        style: Text.Outline; styleColor: "#000000"
+                        font.letterSpacing: root.fontPx*.80*root.sourceTracking
                         horizontalAlignment: Text.AlignHCenter
                         wrapMode: Text.Wrap; maximumLineCount: 1; elide: Text.ElideRight
                     }

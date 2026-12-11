@@ -329,6 +329,7 @@ Item {
     CardMetrics { id: smallMetaMetrics; font.pixelSize: Math.max(11,root.pxMeta-1) }
     CardMetrics { id: ageMetrics; font.pixelSize: root.pxMeta }
 
+    FontLoader { id: policeCaptionChineseFont; source: "fonts/SourceHanSansSC-Regular.otf" }
     FontLoader { id: policeChineseFont; source: "fonts/SourceHanSansSC-Medium.otf" }
     FontLoader { id: policeEnglishFont; source: "fonts/RobotoCondensed-Medium.ttf" }
     // Handoff §1/§12: every HUD text uses Spoqa Han Sans Neo (OFL, bundled in fonts/).
@@ -347,8 +348,10 @@ Item {
     readonly property string uiFont: spoqaReady ? spoqaMedium.name
         : Qt.platform.os === "windows" ? "Malgun Gothic"
         : Qt.platform.os === "osx" ? "Apple SD Gothic Neo" : "Noto Sans CJK KR"
-    // Keep the Korean face and shadow, with the glyph width and font-defined
-    // spacing of the earlier Veyra radio line.
+    // Chinese speech uses the normal face at its native width; speaker labels are separate.
+    function chineseCaption(text) { return HudLanguage.isChineseCaption(text, locale) }
+    function primaryCaptionWeight(text) { return chineseCaption(text) ? Font.Normal : Font.Medium }
+    function primaryCaptionInk(text) { return chineseCaption(text) ? "#FAFAFA" : cSubtitleText }
     readonly property color cSubtitleText: "#F5F5F5"
     // [dx, dy, opacity] taps; the UI runs on the software scenegraph, where
     // MultiEffect cannot draw, so the 3px blur is built from offset copies.
@@ -367,6 +370,8 @@ Item {
         : policeEnglishFont.status === FontLoader.Ready ? "Roboto Condensed" : "sans-serif"
     function captionFont(text) {
         if (suitReady && HudLanguage.hasHangul(text)) return suitMedium.name
+        if (chineseCaption(text) && policeCaptionChineseFont.status === FontLoader.Ready)
+            return policeCaptionChineseFont.name
         if (HudLanguage.isRtl(locale)) return HudLanguage.captionFamily(locale, arabicFont.name)
         return /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u.test(text) ? uiFont : englishFont
     }
@@ -2314,7 +2319,7 @@ Item {
                                             Layout.alignment: Qt.AlignVCenter
                                             Layout.preferredWidth: root.clueIconSize
                                             Layout.preferredHeight: root.clueIconSize
-                                            name: modeKey === "aircraft" ? "speaker-air" : modeKey === "foot" ? "clue-foot"
+                                            name: modeKey === "aircraft" ? "clue-aircraft" : modeKey === "foot" ? "clue-foot"
                                                 : modeKey === "boat" ? "clue-boat" : "clue-vehicle"
                                         }
                                         CardRowText {
@@ -3203,8 +3208,9 @@ Item {
         function speakerWidth(label) { return label ? Math.ceil(speakerMetrics.advanceWidth(label + ":")) + root.radioIconSize + 6 : 0 }
         readonly property real badgeReserve: speakerWidth(badgeText)
         readonly property color channelInk: presented.role === "dispatcher" ? "#E9E0C6"
-            : presented.role === "officer" ? "#91B6DF" : presented.role === "air_dispatch" ? "#9FB2FF" : presented.role === "military" ? "#AFC49B"
-            : presented.role === "air_unit" ? "#96CEDB" : "#BEC4CA"
+            : presented.role === "military" ? "#AFC49B"
+            : presented.role === "air_dispatch" || presented.role === "air_unit" ? "#96CEDB"
+            : "#91B6DF"
         FontMetrics { id: speakerMetrics; font.family: root.labelFont; font.pixelSize: root.pxCaption; font.weight: Font.Medium }
         ToneTransition { id: channelTone; targetColor: plate.channelInk; durationMs: 140 }
 
@@ -3213,7 +3219,7 @@ Item {
             const provisional = c.provisional === true
             let richHtml = root.escapeHtml(text)
             if (provisional) richHtml = c.stableText || c.provisionalText
-                ? "<font color=\""+root.cSubtitleText+"\">"+root.escapeHtml(c.stableText || "")+"</font><font color=\""+root.cInkProvisional+"\">"+root.escapeHtml(c.provisionalText || "")+"</font>"
+                ? "<font color=\""+root.primaryCaptionInk(text)+"\">"+root.escapeHtml(c.stableText || "")+"</font><font color=\""+root.cInkProvisional+"\">"+root.escapeHtml(c.provisionalText || "")+"</font>"
                 : "<font color=\""+root.cInkProvisional+"\">"+root.escapeHtml(text)+"</font>"
             const value = {text:text,role:role,sourceText:String(c.sourceText || ""),
                 showEnglish:(root.showSourceText || c.showEnglish === true) && !!c.sourceText,
@@ -3224,18 +3230,19 @@ Item {
         function singleLine(text) {
             return String(text || "").replace(/[\r\n\u2028\u2029]+/g," ")
         }
-        FontMetrics { id: primaryMetrics; font.family: root.captionFont(plate.presented.text); font.pixelSize: root.pxCaption; font.weight: Font.Medium }
-        TextMetrics { id: measurePrimary; font.pixelSize: root.pxCaption; font.weight: Font.Medium }
+        FontMetrics { id: primaryMetrics; font.family: root.captionFont(plate.presented.text); font.pixelSize: root.pxCaption; font.weight: root.primaryCaptionWeight(plate.presented.text) }
+        TextMetrics { id: measurePrimary; font.pixelSize: root.pxCaption }
         TextMetrics { id: measureSource; font.pixelSize: root.pxSource; font.weight: Font.Normal }
-        function lineWidth(metrics, text) {
+        function lineWidth(metrics, text, weight) {
             metrics.font.family = root.captionFont(text)
+            metrics.font.weight = weight
             metrics.text = singleLine(text)
             return metrics.advanceWidth
         }
         function measureWidth(value) {
             const lead = speakerWidth(value.text ? root.speakerLabel(value.role) : "")
-            const primary = lineWidth(measurePrimary, value.text)
-            const original = value.showEnglish ? lineWidth(measureSource, value.sourceText) : 0
+            const primary = lineWidth(measurePrimary, value.text, root.primaryCaptionWeight(value.text))
+            const original = value.showEnglish ? lineWidth(measureSource, value.sourceText, Font.Normal) : 0
             return Math.ceil(Math.min(maxWidth,Math.max(minWidth,
                 Math.max(primary,original)+(lead ? lead+inlineGap : 0)+2*horizontalPadding)))
         }
@@ -3493,10 +3500,10 @@ Item {
                         text: plate.singleLine(plate.presented.text)
                         richText: plate.presented.provisional ? plate.singleLine(plate.presented.richHtml) : root.escapeHtml(text)
                         textObjectName: "policeCaptionPrimaryLine"
-                        color: root.cSubtitleText
+                        color: root.primaryCaptionInk(text)
                         font.family: root.captionFont(text)
                         font.pixelSize: root.pxCaption
-                        font.weight: Font.Medium
+                        font.weight: root.primaryCaptionWeight(text)
                         centerShortText: false
                         shadowTaps: root.subtitleShadowTaps
                         running: plate.active && plate.switchPhase !== "out"
@@ -3513,8 +3520,8 @@ Item {
                         width: parent.width
                         text: plate.singleLine(plate.presented.sourceText)
                         textObjectName: "policeCaptionSourceLine"
-                        color: root.cInkPrimary
-                        opacity: 0.55
+                        color: root.chineseCaption(text) ? "#FAFAFA" : root.cInkPrimary
+                        opacity: root.chineseCaption(text) ? 1 : 0.55
                         font.family: root.captionFont(text)
                         font.pixelSize: root.pxSource
                         font.weight: Font.Normal

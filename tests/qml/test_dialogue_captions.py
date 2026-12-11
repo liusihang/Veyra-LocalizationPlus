@@ -91,13 +91,17 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         frames.append(name)
 
     show([npc])
-    check('Chinese uses the i18UI Spoqa face', 'spoqa' in value(caption, 'uiFont').lower())
-    check('translation and original retain their medium and regular weights',
-          value(lines('gameSubPrimaryLine')[0], 'font').weight() == QFont.Medium
+    check('NPC restores its previous regular Chinese typography',
+          value(caption, 'uiFont') in ('Microsoft YaHei UI', 'Source Han Sans SC')
+          and value(caption, 'stretch') == 1 and value(caption, 'tracking') == 0
+          and value(lines('gameSubPrimaryLine')[0], 'font').weight() == QFont.Normal
           and value(lines('gameSubOriginalLine')[0], 'font').weight() == QFont.Normal)
-    check('NPC uses mint only for its source prefix', value(caption, 'prefix') == '路人：'
-          and value(lines('gameSubPrimaryLine')[0], 'text') == '<font color="#98f0d0">路人：</font>'+npc['translation']
-          and value(lines('gameSubPrimaryLine')[0], 'color').name() == '#f5f5f5')
+    check('NPC uses pale yellow only for its source prefix', value(caption, 'prefix') == '路人：'
+          and value(lines('gameSubPrimaryLine')[0], 'text') == '<font color="#f7e6a5">路人：</font>'+npc['translation']
+          and value(lines('gameSubPrimaryLine')[0], 'color').name() == '#fafafa')
+    check('both dialogue lines draw the stronger black outline',
+          all(value(line, 'strongOutline') is True and value(line, 'styleColor').name() == '#000000'
+              for name in ('gameSubPrimaryLine', 'gameSubOriginalLine') for line in lines(name)))
     check('NPC bilingual pair is retained', value(caption, 'primary') == npc['translation']
           and value(caption, 'secondary') == npc['original'] and len(lines('gameSubOriginalLine')) == 1)
     check('NPC never infers a speaker identity', '杰森' not in value(lines('gameSubPrimaryLine')[0], 'text'))
@@ -107,6 +111,24 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     check('radio keeps its existing source label', value(caption, 'prefix') == '电台：')
     check('radio English appears below Chinese', lines('gameSubOriginalLine')[0].mapToScene(QPointF()).y() > lines('gameSubPrimaryLine')[0].mapToScene(QPointF()).y())
     shot('02_radio_bilingual.png')
+    def drawn_width(item):
+        return item.mapToScene(QPointF(100, 0)).x() - item.mapToScene(QPointF()).x()
+
+    for source in ('radio', 'podcast'):
+        show([dict(radio, source=source)])
+        primary, original = [lines(name)[0] for name in ('gameSubPrimaryLine', 'gameSubOriginalLine')]
+        check(source + ' draws Chinese Regular white at natural width in a bilingual pair',
+              value(primary, 'color').name() == '#fafafa'
+              and value(primary, 'font').weight() == QFont.Normal
+              and abs(drawn_width(primary) - 100) < .1
+              and value(primary, 'font').letterSpacing() == 0
+              and abs(drawn_width(original) - 93) < .1)
+        show([dict(radio, source=source, translation='The coast road.', original='沿海公路。')])
+        original = lines('gameSubOriginalLine')[0]
+        check(source + ' applies the same rule to a Chinese original line',
+              abs(drawn_width(original) - 100) < .1
+              and value(original, 'font').weight() == QFont.Normal
+              and value(original, 'color').name() == '#fafafa')
     show([npc], mode=1)
     check('original mode has no translation line', value(caption, 'primary') == npc['original']
           and not lines('gameSubOriginalLine'))
