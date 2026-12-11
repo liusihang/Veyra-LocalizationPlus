@@ -31,6 +31,6 @@ python scripts/gamesub/package_resource_installer.py --delta police-delta.zip `
   --output police-update-win64.zip --readme update-instructions.txt
 ```
 
-输入是两份**已经展开**的完整资源清单。生成器按资源字段配对文件，因此安装路径可以是旧版平铺、`recognition/` 或版本目录；基线仍以文件内容和修订号精确匹配。SQLite、按轨索引和复核模板传输相同偏移下发生变化的块，文件增删和长度变化也由新版清单定义。具有按轨索引的库使用首次准备流程的 `rebuild_candidate()` 重建候选倒排，无需下载候选数组；其它紧凑库仍可按文件块差量更新，下载体积取决于文件改动范围。改变识别后端或没有支持的资源布局时，分发完整库。
+输入是两份**已经展开**的完整资源清单。生成器按资源字段配对文件，因此安装路径可以是旧版平铺、`recognition/` 或版本目录；基线仍以文件内容和修订号精确匹配。SQLite、按轨索引和复核模板传输相同偏移下发生变化的块，文件增删和长度变化也由新版清单定义。具有按轨索引的库使用首次准备流程的 `rebuild_candidate()` 重建候选倒排，无需下载候选数组；其它紧凑库仍可按文件块差量更新，下载体积取决于文件改动范围。追捕结束声音识别库（`police_reset_audio`）的新增、替换和删除也会随清单更新。增量目标的 compact 索引必须用内容哈希或资源修订号绑定；如果目标仍按文件修改时间绑定，先重新构建索引再打包。改变识别后端或没有支持的资源布局时，分发完整库。
 
 发布前，在实际基线上安装、回滚并确认识别回放；安装器会逐个校验旧库和目标文件的 SHA-256，只在校验通过后切换 `resources.json`。可用生成器输出的 `resource`、`base`、`target`、`filename`、`bytes`、`sha256`，加 HTTPS 的 `url` 后放入现有组件签名公告的 `database.resource_deltas`；`database.revisions` 需列出目标修订。公告的 `database.url` 可指向本地安装包的说明或完整库。首次安装继续使用原有紧凑资源包。

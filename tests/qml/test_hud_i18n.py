@@ -98,15 +98,19 @@ Window {
         status = {
             "visual": {"state": "regained", "updatedAt": 97},
             "action": {"state": "pursuit", "label": "重新目视", "updatedAt": 97},
-            "mobility": {"mode": "car", "description": "青绿色四门轿车", "updatedAt": 96},
-            "location": {"place": "Ocean Beach", "source": "cctv",
+            "mobility": {"mode": "car", "description": "轿车", "vehicleClass": "轿车",
+                         "vehicleClassKey": "sedan", "vehicleClassEn": "Sedan",
+                         "colorLabel": "蓝色", "colorLabelEn": "Blue", "colorKey": "blue", "updatedAt": 96},
+            "location": {"place": "海洋海滩", "placeLabelEn": "Ocean Beach", "source": "cctv",
                          "kind": "known", "role": "police_destination", "updatedAt": 95},
             "threat": {"label": "可能持械", "certainty": "possible", "updatedAt": 96},
             "appearances": [{"subjectId": "lucia_caminos", "identityConfirmed": True,
                              "name": "露西娅·卡米诺斯", "description": "Light jacket", "updatedAt": 96},
                             {"subjectId": "suspect_b", "description": "Blue trousers", "updatedAt": 98}],
             "clothing": [{"subjectId": "suspect_b", "parts": {
-                "top": {"type": "夹克", "description": "夹克", "updatedAt": 98}}}],
+                "top": {"type": "夹克", "typeKey": "jacket", "typeEn": "Jacket",
+                        "colorLabel": "蓝色", "colorKey": "blue", "colorEn": "Blue",
+                        "description": "蓝色 · 夹克", "updatedAt": 98}}}],
             "deployments": [{"unit": "空中单位", "stage": "en_route", "updatedAt": 96}],
         }
         assert hud.setProperty("hudState", dict(
@@ -139,6 +143,19 @@ Window {
             assert properties(police, "policeVisualAge") == [age], case
             assert set(properties(police, "policeCaptionBadgeLabel")) == {x + ":" for x in badges}, case
             assert properties(police, "policeDeploymentLabel") == [deployment], case
+            car, top, paint = {
+                "zh-CN": ("轿车", "夹克", "蓝色"),
+                "zh-TW": ("轎車", "夾克", "藍色"),
+                "ko": ("세단", "재킷", "파란색"),
+                "ja": ("セダン", "ジャケット", "青"),
+            }.get(locale, ("Sedan", "Jacket", "Blue"))
+            assert police.property("mobilityLabel") == car, case
+            top_row, = as_dict(police, "clothingRows")
+            assert (top_row["description"], top_row["colorLabel"], top_row["colorKey"]) == (top, paint, "blue"), case
+            assert properties(police, "policeClothingDescription") == [top], case
+            beach = "海洋海滩" if locale == "zh-CN" else "Ocean Beach"
+            assert properties(police, "policeLocationValue") == [beach], case
+
             for name in ("policeVisualHeadline", "policeStatusBadgeLabel", "policeAppearanceSubject", "policeDeploymentLabel"):
                 item = next(x for x in descendants(police) if x.objectName() == name and x.isVisible())
                 assert not item.property("truncated"), (case, name, item.property("text"),

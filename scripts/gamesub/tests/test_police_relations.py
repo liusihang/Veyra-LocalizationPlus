@@ -53,7 +53,7 @@ class RelationsTests(unittest.TestCase):
         visuals=[e for e in result if e['target']=='visual']
         self.assertEqual(len(visuals),1)
         self.assertEqual(visuals[0]['values']['state'],'visual')
-        real=json.loads((Path(__file__).parent/'fixtures/police_hud_v2_corrections.json').read_text())
+        real=json.loads((Path(__file__).parent/'fixtures/police_hud_v2_corrections.json').read_text(encoding='utf-8'))
         for aid,document in real.items():
             result=project(document)['_ui_effects']
             self.assertEqual(normalize_player_effects(document,result),result)

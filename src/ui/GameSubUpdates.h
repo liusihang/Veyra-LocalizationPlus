@@ -58,7 +58,7 @@ public:
             (void)process_.waitForFinished(1000);
         }
     }
-    bool available() const { return QFileInfo(root_.filePath(pythonName)).isFile()
+    bool available() const { return !controller_.startupBlocked() && QFileInfo(root_.filePath(pythonName)).isFile()
                                     && QFileInfo(root_.filePath(scriptName)).isFile(); }
     bool busy() const { return !action_.isEmpty(); }
     bool pending() const { return QFileInfo::exists(root_.filePath(QStringLiteral(".updates/pending.json"))); }
@@ -168,21 +168,27 @@ public:
             QDesktopServices::openUrl(url);
     }
 
-    // Runs before any GameSub code or QML is loaded, and only with a staged update.
-    static void applyAtStartup(const std::filesystem::path& root) {
-        QDir folder(QString::fromStdWString(root.wstring()));
-        if (!QFileInfo::exists(folder.filePath(QStringLiteral(".updates/pending.json")))
-                && !QFileInfo::exists(folder.filePath(QStringLiteral(".updates/transaction.json")))) return;
-        QProcess process;
-        configure(process);
-        process.start(folder.filePath(pythonName), arguments(folder, QStringLiteral("apply"), {}));
-        if (!process.waitForStarted(2500) || !process.waitForFinished(30000)) {
-            process.kill();
-            (void)process.waitForFinished(2500);
-            qWarning("GameSub update could not finish at startup");
-        } else if (process.exitCode() != 0) {
-            qWarning("GameSub update failed at startup: %s", process.readAllStandardOutput().constData());
+    // Returns a reason to disable GameSub for this session if the state is
+    // still uncertain. The player itself can start.
+    static QString applyAtStartup(const std::filesystem::path& root, bool apply) {
+        const QDir folder(QString::fromStdWString(root.wstring()));
+        const bool interrupted = gameSubTransactionUnresolved(root);
+        if (!apply)
+            return interrupted ? tr("无法确认字幕组件更新已经恢复") : QString{};
+        if (!interrupted && !QFileInfo::exists(folder.filePath(QStringLiteral(".updates/pending.json"))))
+            return {};
+
+        QString detail;
+        if (!interrupted) {
+            detail = runStartupCommand(folder, QStringLiteral("apply"));
+            if (!detail.isEmpty()) qWarning("GameSub update: %s", qPrintable(detail));
         }
+        // runStartupCommand has joined the child before returning, including
+        // after a timeout. Recovery never starts alongside a writer.
+        if (!gameSubTransactionUnresolved(root)) return {};
+        const auto recovery = runStartupCommand(folder, QStringLiteral("recover"));
+        if (!gameSubTransactionUnresolved(root)) return {};
+        return recovery.isEmpty() ? tr("字幕组件更新事务仍未完成") : recovery;
     }
 
 signals:
@@ -202,6 +208,24 @@ private:
     static QStringList arguments(const QDir& root, const QString& action, const QStringList& tail) {
         return QStringList{QStringLiteral("-B"), QStringLiteral("-I"), root.filePath(scriptName),
                            action, root.absolutePath()} + tail;
+    }
+    static QString runStartupCommand(const QDir& folder, const QString& action) {
+        QProcess process;
+        configure(process);
+        process.start(folder.filePath(pythonName), arguments(folder, action, {}));
+        if (!process.waitForStarted(2500) || !process.waitForFinished(30000)) {
+            const auto error = process.errorString();
+            if (process.state() != QProcess::NotRunning) {
+                process.kill();
+                // QProcess also joins on destruction if this wait times out.
+                (void)process.waitForFinished(2500);
+            }
+            return error;
+        }
+        if (process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0) return {};
+        const auto detail = QJsonDocument::fromJson(process.readAllStandardOutput()).object()
+            .value(QStringLiteral("detail")).toString();
+        return detail.isEmpty() ? tr("字幕组件更新进程退出（%1）").arg(process.exitCode()) : detail;
     }
     void start(const QString& action, const QStringList& tail, int timeout) {
         action_ = action;

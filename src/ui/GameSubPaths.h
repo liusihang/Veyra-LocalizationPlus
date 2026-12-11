@@ -11,9 +11,16 @@ inline std::filesystem::path gameSubRoot(const std::filesystem::path& playerDire
     return (portableRoot.empty() ? playerDirectory : portableRoot) / L"GameSub";
 }
 
+inline bool gameSubTransactionUnresolved(const std::filesystem::path& root) {
+    std::error_code error;
+    const auto journal = std::filesystem::symlink_status(root / L".updates" / L"transaction.json", error);
+    if (error == std::errc::no_such_file_or_directory) return false;
+    return error || journal.type() != std::filesystem::file_type::not_found;
+}
+
 inline std::filesystem::path findGameSubHud(const std::filesystem::path& root) {
     std::error_code error;
-    if (std::filesystem::exists(root / L".updates" / L"transaction.json", error)) return {};
+    if (gameSubTransactionUnresolved(root)) return {};
     const auto file = root / L"ui" / L"Hud.qml";
     return std::filesystem::is_regular_file(file, error) ? file : std::filesystem::path{};
 }

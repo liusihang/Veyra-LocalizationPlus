@@ -44,7 +44,7 @@ class RecognitionUpdateTests(unittest.TestCase):
         np.save(data/'test.postings.packed.npy',
                 np.array([v for members in inverted if len(members) == 1 for v in members], '<u4'))
         (data/'test.postings.index.json').write_text(
-            json.dumps(dict(source_rows=len(packed), stored_rows=int(posting_offsets[-1]), cap=1, frame_bits=2)))
+            json.dumps(dict(binding='metadata_sha256', source_rows=len(packed), stored_rows=int(posting_offsets[-1]), cap=1, frame_bits=2)))
         for name, payload in [('tracks.sqlite', b'x'*9000+revision.encode()),
                               ('metadata.sqlite', b'unchanged'), ('config.json', b'{}'),
                               ('sub.sqlite', revision.encode()), ('shot.templates.json', b'{}'),
@@ -89,6 +89,51 @@ class RecognitionUpdateTests(unittest.TestCase):
         self.assertEqual(restored[0]['foo'], 'changed after update')
         self.assertTrue(restored[1]['enabled'])
         self.assertEqual(restored[1]['revision'], 'old')
+
+    def test_reset_audio_can_be_added_replaced_removed_and_rolled_back(self):
+        for index, (old, new) in enumerate(((None, b'new'), (b'old', b'new'), (b'old', None))):
+            with self.subTest(old=old, new=new):
+                manifests = (
+                    (self.make_resource(f'old-{index}', [0, 0, 1, 2], [7, 9]), old),
+                    (self.make_resource(f'new-{index}', [0, 0, 1, 1, 4], [8, 7, 8, 10]), new))
+                base, target = (path for path, _ in manifests)
+                for manifest, data in manifests:
+                    if data is not None:
+                        _, doc = delta.manifest(manifest)
+                        doc['resources'][1]['police_reset_audio'] = 'police/reset-audio.sqlite'
+                        (manifest.parent/'police/reset-audio.sqlite').write_bytes(data)
+                        manifest.write_bytes(delta.encode(doc))
+                original = base.read_bytes()
+                package = base.parent/'update.zip'
+                delta.build(base, target, package, 'police_unified')
+                self.assertEqual(delta.change(base.parent, package)['mode'], 'patch')
+                _, doc = delta.manifest(base)
+                active = doc['resources'][1].get('police_reset_audio')
+                if new is None:
+                    self.assertIsNone(active)
+                else:
+                    self.assertEqual((base.parent/active).read_bytes(), new)
+                delta.change(base.parent, resource='police_unified', rollback=True)
+                self.assertEqual(base.read_bytes(), original)
+
+    def test_delta_rejects_a_timestamp_bound_target_but_can_leave_a_legacy_base(self):
+        index = self.target.parent/'police/test.postings.index.json'
+        original = index.read_bytes()
+        doc = json.loads(original)
+        doc.pop('binding')
+        doc['source_mtime_ns'] = 1
+        index.write_bytes(delta.encode(doc))
+        with self.assertRaisesRegex(ValueError, 'timestamp-bound'):
+            self.build()
+        self.assertFalse(self.package.exists())
+        index.write_bytes(original)
+        index = self.base.parent/'police/test.postings.index.json'
+        doc = json.loads(index.read_bytes())
+        doc.pop('binding')
+        doc['source_mtime_ns'] = 1
+        index.write_bytes(delta.encode(doc))
+        self.build()
+        self.assertEqual(delta.change(self.base.parent, self.package)['mode'], 'patch')
 
     def test_compact_bank_without_track_index_applies_file_blocks(self):
         for manifest in (self.base, self.target):

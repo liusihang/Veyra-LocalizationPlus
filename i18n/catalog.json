@@ -24334,6 +24334,20 @@
    "tr": "Altyazı bileşenleri güncel"
   },
   {
+   "zh": "字幕组件更新事务仍未完成",
+   "src": "src/ui/GameSubUpdates.h",
+   "zh-TW": "字幕元件更新仍未完成",
+   "en": "The subtitle component update is still incomplete.",
+   "ja": "字幕コンポーネントの更新が完了していません。",
+   "ko": "자막 구성 요소 업데이트가 아직 완료되지 않았습니다.",
+   "es": "La actualización del componente de subtítulos sigue pendiente.",
+   "fr": "La mise à jour du composant de sous-titres reste inachevée.",
+   "de": "Die Aktualisierung der Untertitelkomponente ist noch nicht abgeschlossen.",
+   "pt-BR": "A atualização do componente de legendas ainda está incompleta.",
+   "ru": "Обновление компонента субтитров ещё не завершено.",
+   "tr": "Altyazı bileşeninin güncellemesi henüz tamamlanmadı."
+  },
+  {
    "zh": "字幕组件更新已下载，下次启动生效",
    "src": "src/ui/GameSubUpdates.h",
    "zh-TW": "字幕元件更新已下載，下次啟動生效",
@@ -24348,6 +24362,20 @@
    "tr": "Bileşen güncellemesi indirildi. Uygulamak için yeniden başlatın."
   },
   {
+   "zh": "字幕组件更新恢复失败，本次启动暂停加载字幕组件：%1",
+   "src": "src/ui/GameSubController.cpp",
+   "zh-TW": "字幕元件更新復原失敗，本次啟動暫停載入字幕元件：%1",
+   "en": "The subtitle component update could not be recovered. Subtitles are disabled for this session: %1",
+   "ja": "字幕コンポーネントの更新を復旧できませんでした。この起動では字幕コンポーネントを無効にします：%1",
+   "ko": "자막 구성 요소 업데이트를 복구하지 못했습니다. 이번 실행에서는 자막 구성 요소를 끕니다: %1",
+   "es": "No se pudo recuperar la actualización del componente de subtítulos. El componente se ha desactivado para esta sesión: %1",
+   "fr": "Impossible de récupérer la mise à jour du composant de sous-titres. Il est désactivé pour cette session : %1",
+   "de": "Das Update der Untertitelkomponente konnte nicht wiederhergestellt werden. Die Komponente ist für diese Sitzung deaktiviert: %1",
+   "pt-BR": "Não foi possível recuperar a atualização do componente de legendas. O componente está desativado nesta sessão: %1",
+   "ru": "Не удалось восстановить обновление компонента субтитров. Компонент отключён до следующего запуска: %1",
+   "tr": "Altyazı bileşeni güncellemesi kurtarılamadı. Bileşen bu oturumda devre dışı: %1"
+  },
+  {
    "zh": "字幕组件更新检查已停用",
    "src": "qml/SettingsPage.qml",
    "zh-TW": "字幕元件更新檢查已停用",
@@ -24360,6 +24388,20 @@
    "pt-BR": "A verificação de atualizações dos componentes está desativada",
    "ru": "Проверка обновлений компонентов субтитров отключена",
    "tr": "Altyazı bileşeni güncelleme denetimi kapalı"
+  },
+  {
+   "zh": "字幕组件更新进程退出（%1）",
+   "src": "src/ui/GameSubUpdates.h",
+   "zh-TW": "字幕元件更新程序已結束（%1）",
+   "en": "The subtitle component updater exited (%1).",
+   "ja": "字幕コンポーネントの更新プロセスが終了しました（%1）。",
+   "ko": "자막 구성 요소 업데이트 프로세스가 종료되었습니다(%1).",
+   "es": "El actualizador del componente de subtítulos terminó (%1).",
+   "fr": "Le processus de mise à jour des sous-titres s’est arrêté (%1).",
+   "de": "Die Aktualisierung der Untertitelkomponente wurde beendet (%1).",
+   "pt-BR": "O atualizador do componente de legendas foi encerrado (%1).",
+   "ru": "Процесс обновления компонента субтитров завершился (%1).",
+   "tr": "Altyazı bileşeninin güncelleme işlemi sona erdi (%1)."
   },
   {
    "zh": "字幕缓存已达上限，后续字幕未加载",
@@ -39075,6 +39117,20 @@
    "pt-BR": "Não foi possível compilar os parâmetros da conexão de captura",
    "ru": "Не удалось построить параметры захвата соединения",
    "tr": "Yakalama bağlantı parametreleri oluşturulamadı"
+  },
+  {
+   "zh": "无法确认字幕组件更新已经恢复",
+   "src": "src/ui/GameSubUpdates.h",
+   "zh-TW": "無法確認字幕元件更新已復原",
+   "en": "Could not confirm that the subtitle component update was recovered.",
+   "ja": "字幕コンポーネントの更新が復旧したことを確認できません。",
+   "ko": "자막 구성 요소 업데이트가 복구되었는지 확인할 수 없습니다.",
+   "es": "No se pudo comprobar que se recuperara la actualización del componente de subtítulos.",
+   "fr": "Impossible de confirmer la récupération de la mise à jour des sous-titres.",
+   "de": "Die Wiederherstellung des Updates der Untertitelkomponente konnte nicht bestätigt werden.",
+   "pt-BR": "Não foi possível confirmar a recuperação da atualização do componente de legendas.",
+   "ru": "Не удалось подтвердить восстановление обновления компонента субтитров.",
+   "tr": "Altyazı bileşeni güncellemesinin kurtarıldığı doğrulanamadı."
   },
   {
    "zh": "无法获取当前显卡",

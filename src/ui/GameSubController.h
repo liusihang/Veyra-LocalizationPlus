@@ -16,7 +16,8 @@ class GameSubController final : public QObject {
     Q_OBJECT
 public:
     static constexpr int workerStartupTimeoutMs = 60000;
-    explicit GameSubController(QObject* parent = nullptr);
+    explicit GameSubController(QObject* parent = nullptr, const QString& startupError = {});
+    bool startupBlocked() const;
     ~GameSubController() override;
 
     void setEnabled(bool enabled);

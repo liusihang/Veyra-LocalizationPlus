@@ -15,7 +15,7 @@ PYTHON = ROOT/'python'
 # which has not installed the embedded GameSub runtime's wheels.
 sys.path.insert(0, str(PYTHON if (PYTHON/'gamesub').is_dir() else ROOT.parent))
 from gamesub.prepare_resources import DISTRIBUTION, RECOGNITION, REQUEST, READY
-from gamesub.resource_files import POSTING_FILES, TEMPLATE_FILES, TRACK_POSTING_FILES, bundle_paths
+from gamesub.resource_files import RESOURCE_BUNDLES, RESOURCE_SIDECARS, bundle_paths
 
 
 _LAYOUT = {
@@ -105,17 +105,12 @@ def plan_resources(source, *, unified_police=None, recognition_only=False):
         folder = Path(RECOGNITION)/category
         dest = dict(row)
         dest['database'] = add(resolve(row.get('database')), folder/(prefix+db_name))
-        for key, name in (('config', prefix+'engine.json'),
-                          ('conversations', prefix+'conversations.json'),
-                          ('police_metadata', 'police-metadata.sqlite'),
-                          ('police_reset_audio', prefix+'reset-audio.sqlite')):
+        for key, basename in RESOURCE_SIDECARS.items():
+            name = basename if key == 'police_metadata' else prefix+basename
             value = row.get(key)
             if value is not None and not (key == 'config' and isinstance(value, dict)):
                 dest[key] = add(resolve(value), folder/name)
-        for field, stem, names in (('index', 'postings', POSTING_FILES),
-                                  ('track_index', 'track-postings', TRACK_POSTING_FILES),
-                                  ('templates', 'dct', TEMPLATE_FILES),
-                                  ('spectral_templates', 'spectral', TEMPLATE_FILES)):
+        for field, (stem, names) in RESOURCE_BUNDLES.items():
             if row.get(field) is not None:
                 original = bundle_paths(resolve(row[field]), names)
                 staged = {name:add(path, folder/f'{prefix}{stem}.{name}') for name,path in original.items()}

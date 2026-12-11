@@ -11,6 +11,8 @@ import struct
 from tempfile import TemporaryDirectory
 import zlib
 
+from .resource_files import mapped
+
 DISTRIBUTION = '.distribution'
 RECOGNITION = 'recognition'
 REQUEST = 'prepare-needed.txt'
@@ -135,13 +137,13 @@ def rebuild_candidate(packed, by_track, meta, output, prefix):
     np.save(output/(prefix+CANDIDATE[1]), counts.astype('<u2' if full and counts.max() <= 65535 else '<u4'))
     np.save(output/(prefix+CANDIDATE[2]),
             offsets.astype('<u4' if full and offsets[-1] <= np.iinfo(np.uint32).max else '<u8'))
-    data = np.lib.format.open_memmap(output/(prefix+CANDIDATE[3]), mode='w+', dtype='<u4',
-                                    shape=(int(offsets[-1]),))
-    positions = offsets[:-1].copy()
-    invert(packed, by_track, hot, positions, data, bits, 1 << bits)
-    if not np.array_equal(positions, offsets[1:]):
-        raise ValueError('Incomplete candidate index')
-    data.flush()
+    with mapped(np.lib.format.open_memmap(output/(prefix+CANDIDATE[3]), mode='w+', dtype='<u4',
+                                          shape=(int(offsets[-1]),))) as data:
+        positions = offsets[:-1].copy()
+        invert(packed, by_track, hot, positions, data, bits, 1 << bits)
+        if not np.array_equal(positions, offsets[1:]):
+            raise ValueError('Incomplete candidate index')
+        data.flush()
 
 
 def restore_postings(payload, scratch, prefix, spec):
@@ -155,17 +157,17 @@ def restore_postings(payload, scratch, prefix, spec):
         source = payload/(prefix+name)
         verify(source, spec['files'][name])
         shutil.copyfile(source, scratch/(prefix+name))
-    offsets = np.load(scratch/(prefix+TRACK[1]), mmap_mode='r', allow_pickle=False)
     meta = json.loads((scratch/(prefix+CANDIDATE[0])).read_text('utf-8'))
-    if (offsets.dtype != np.dtype('<u4') or offsets.ndim != 1 or len(offsets) < 2
-            or offsets[0] != 0 or offsets[-1] != meta['source_rows'] or np.any(offsets[1:] < offsets[:-1])
-            or not 1 <= meta['frame_bits'] <= 12):
-        raise ValueError('Invalid complete track index offsets')
-    packed = np.lib.format.open_memmap(scratch/(prefix+TRACK[2]), mode='w+', dtype='<u4',
-                                      shape=(int(offsets[-1]),))
-    decode_track(blob, packed, offsets)
-    packed.flush()
-    rebuild_candidate(packed, offsets, meta, scratch, prefix)
+    with mapped(np.load(scratch/(prefix+TRACK[1]), mmap_mode='r', allow_pickle=False)) as offsets:
+        if (offsets.dtype != np.dtype('<u4') or offsets.ndim != 1 or len(offsets) < 2
+                or offsets[0] != 0 or offsets[-1] != meta['source_rows'] or np.any(offsets[1:] < offsets[:-1])
+                or not 1 <= meta['frame_bits'] <= 12):
+            raise ValueError('Invalid complete track index offsets')
+        with mapped(np.lib.format.open_memmap(scratch/(prefix+TRACK[2]), mode='w+', dtype='<u4',
+                                              shape=(int(offsets[-1]),))) as packed:
+            decode_track(blob, packed, offsets)
+            packed.flush()
+            rebuild_candidate(packed, offsets, meta, scratch, prefix)
 
 
 def restore_sqlite(payload, scratch, name, spec):

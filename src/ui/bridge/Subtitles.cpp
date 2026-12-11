@@ -222,6 +222,7 @@ QVariantMap QmlPlayerBridge::gameSubPolice() const {
     return active ? gameSub_->police() : QVariantMap{};
 }
 QUrl QmlPlayerBridge::gameSubHudSource() const {
+    if (gameSub_->startupBlocked()) return {};
     auto& i = *impl_;
     if (!i.gameSubHudSourceChecked) {
         const auto player = QDir(QCoreApplication::applicationDirPath()).filesystemPath();

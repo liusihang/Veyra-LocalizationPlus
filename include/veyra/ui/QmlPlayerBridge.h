@@ -800,7 +800,7 @@ public:
     // `engine` must outlive the bridge. `dataDirectory` holds ui-session.v1 and
     // the preset library; empty means the default user data directory.
     QmlPlayerBridge(engine::EngineController& engine, std::filesystem::path dataDirectory = {},
-                    QObject* parent = nullptr);
+                    QObject* parent = nullptr, const QString& gameSubStartupError = {});
     ~QmlPlayerBridge() override;
 
     QString outputSummary() const;

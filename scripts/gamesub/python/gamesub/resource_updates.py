@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 
 from . import prepare_resources as prep
-from .resource_files import POSTING_FILES, TEMPLATE_FILES, TRACK_POSTING_FILES, bundle_paths
+from .resource_files import POSTING_FILES, RESOURCE_BUNDLES, RESOURCE_SIDECARS, bundle_paths, mapped
 from .recognition_offers import DEVICE, REVISION, SAFE_ID, recognition_entries, valid_name
 from .update_assets import DIGEST, document, fetch, integer, matches, need
 from .update_workflow import VERSION_DIR, assert_selection, install_guard, select_assets, selection
@@ -25,10 +25,8 @@ SCAN = 1024 * 1024
 OFFSET = struct.Struct('<Q')
 MAX_FILE = 64 * 1024**3
 LOCALE = re.compile(r'[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,4}|default')
-GROUPS = {'index': POSTING_FILES, 'track_index': TRACK_POSTING_FILES,
-          'templates': TEMPLATE_FILES, 'spectral_templates': TEMPLATE_FILES}
-SINGLES = {'database': 'tracks.sqlite', 'config': 'engine.json', 'police_metadata': 'metadata.sqlite',
-           'conversations': 'conversations.json'}
+GROUPS = {field: names for field, (_, names) in RESOURCE_BUNDLES.items()}
+SINGLES = {'database': 'tracks.sqlite', **RESOURCE_SIDECARS, 'police_metadata': 'metadata.sqlite'}
 CANDIDATE = {f'index/{name}' for name in POSTING_FILES[1:]}
 BACKENDS = {'compact', 'police_unified', 'police_target'}
 
@@ -193,12 +191,22 @@ def blob_name(key):
     return 'blocks/' + footprint(key)
 
 
+def check_index_binding(paths):
+    index = paths.get('index/index.json')
+    if index is not None:
+        meta = packed_json(index)
+        need(meta.get('binding') in ('metadata_sha256', 'resource_revision'),
+             'Recognition delta target requires a content- or revision-bound compact index; '
+             'rebuild the legacy timestamp-bound index before packaging')
+
+
 def build(base, target, output, resource):
     _, old = manifest(base)
     _, new = manifest(target)
     a, b = selected(old, resource), selected(new, resource)
     need(a['backend'] == b['backend'], 'Backend changes require a full resource install')
     source, dest = slots(a, base.parent), slots(b, target.parent)
+    check_index_binding(dest)
 
     def specs(paths):
         cache = {}
@@ -244,16 +252,15 @@ def load_plan(package):
 
 def rebuild(scratch, after_paths):
     import numpy as np
-    offsets = np.load(after_paths['track_index/offsets.npy'], mmap_mode='r', allow_pickle=False)
-    track = np.load(after_paths['track_index/packed.npy'], mmap_mode='r', allow_pickle=False)
     meta = packed_json(after_paths['index/index.json'])
-    need(offsets.dtype == np.dtype('<u4') and track.dtype == np.dtype('<u4')
-         and offsets.ndim == track.ndim == 1 and len(offsets) >= 2 and offsets[0] == 0
-         and offsets[-1] == len(track) == meta['source_rows'] and np.all(offsets[1:] >= offsets[:-1])
-         and 1 <= meta['frame_bits'] <= 12, 'Invalid complete track index')
-    # Use the same kernel and serialization as compact first-launch preparation.
-    # It writes the three derived arrays; its index JSON is already staged.
-    prep.rebuild_candidate(track, offsets, meta, scratch, 'index/data.')
+    with (mapped(np.load(after_paths['track_index/offsets.npy'], mmap_mode='r', allow_pickle=False)) as offsets,
+          mapped(np.load(after_paths['track_index/packed.npy'], mmap_mode='r', allow_pickle=False)) as track):
+        need(offsets.dtype == np.dtype('<u4') and track.dtype == np.dtype('<u4')
+             and offsets.ndim == track.ndim == 1 and len(offsets) >= 2 and offsets[0] == 0
+             and offsets[-1] == len(track) == meta['source_rows'] and np.all(offsets[1:] >= offsets[:-1])
+             and 1 <= meta['frame_bits'] <= 12, 'Invalid complete track index')
+        # Reuse first-launch preparation's serialization. Index JSON is already staged.
+        prep.rebuild_candidate(track, offsets, meta, scratch, 'index/data.')
 
 
 def output_paths(plan, previous, version):
@@ -297,6 +304,7 @@ def build_version(package, plan, base_paths, root, versions, version, raw, befor
         for asset in paths.values():
             prep.plain_parent(root, asset.relative_to(root))
         verify_files(paths, plan['after'])
+        check_index_binding(paths)
         return
     required = sum(plan['after'][k]['bytes'] for k in staged)
     need(shutil.disk_usage(root).free >= required + 32*1024**2,
@@ -315,6 +323,7 @@ def build_version(package, plan, base_paths, root, versions, version, raw, befor
         # Validate the inputs before NumPy reads them and before allocating the
         # derived arrays. Validate the final output against the published bytes.
         verify_files(paths, {k: spec for k, spec in plan['after'].items() if k not in derived})
+        check_index_binding(paths)
         if derived:
             rebuild(scratch, paths)
             verify_files(paths, {k: plan['after'][k] for k in derived})

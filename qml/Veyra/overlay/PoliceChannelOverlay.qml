@@ -545,7 +545,7 @@ Item {
         // Long facts widen the board up to the minimap width, then slide.
         if (mobilityObj) values.push(clueIconSize+clueGap+metaMetrics.advanceWidth(qsTr("载具"))+clueGap+clothingMetrics.advanceWidth(mobilityLabel))
         if (locationObj) {
-            values.push(clueIconSize+clueGap+metaMetrics.advanceWidth(qsTr("已知位置"))+clueGap+clothingMetrics.advanceWidth(locationObj.place))
+            values.push(clueIconSize+clueGap+metaMetrics.advanceWidth(qsTr("已知位置"))+clueGap+clothingMetrics.advanceWidth(locationText(locationObj)))
         }
         if (appearanceColumns.length || threatObj) {
             // Suspect row: [pair icon] heading … threat label (one line).
@@ -1268,9 +1268,34 @@ Item {
     readonly property var locationObj: locationForDisplay(displayedStatus)
     readonly property var mobilityObj: displayedStatus && displayedStatus.mobility && (displayedStatus.mobility.description || displayedStatus.mobility.mode)
                                         ? reportedFact(displayedStatus.mobility) : null
+    function factText(label, original, key) {
+        return HudLanguage.factText(cardLocale, label, original, key)
+    }
+    function locationText(fact) {
+        return fact ? factText(fact.place, fact.placeLabelEn) : ""
+    }
+    function mobilityPaintText(fact) {
+        return fact ? factText(fact.colorLabel, fact.colorLabelEn, fact.colorKey) : ""
+    }
     function mobilityText(fact) {
-        return fact ? String(fact.description || fact.model || fact.vehicleClass
-            || (isAirborne(fact) ? qsTr("空中移动") : fact.mode === "foot" ? qsTr("徒步") : qsTr("未知车辆"))) : qsTr("未知车辆")
+        if (!fact) return qsTr("未知车辆")
+        if (cardLocale === "zh-Hans" && fact.description) return String(fact.description)
+        if (fact.mode === "foot") return qsTr("徒步")
+        if (isAirborne(fact) && !fact.model && !fact.vehicleClass) return qsTr("空中移动")
+        const modes = {motorcycle: "Motorcycle", bicycle: "Bicycle",
+            aircraft: "Aircraft", boat: "Boat", parachute: "Parachute", swimming: "Swimming",
+            train: "Train", vehicle: "Vehicle"}
+        const descriptor = ["branded","wrapped","multi-colored","brightly colored",
+            "dark colored","light colored"].indexOf(fact.colorKey) >= 0
+        const kind = factText(fact.model, fact.modelEn, fact.modelKey)
+            || factText(fact.vehicleClass, fact.vehicleClassEn, fact.vehicleClassKey)
+            || (fact.descriptionEn ? factText(fact.description, fact.descriptionEn)
+                : modes[fact.mode] ? factText(fact.description, modes[fact.mode])
+                : String(fact.description || qsTr("未知车辆")))
+        return [factText(fact.movementDetail, fact.movementDetailEn),
+            factText(fact.modifier, fact.modifierEn), descriptor ? mobilityPaintText(fact) : "",
+            fact.model ? factText(fact.era, fact.eraEn) : "", kind]
+            .filter((text, index, values) => text && values.indexOf(text) === index).join(" · ")
     }
     function isAirborne(fact) {
         return !!fact && (fact.mode === "airborne" || fact.reportedMode === "airborne")
@@ -1297,8 +1322,8 @@ Item {
                 const part = person.parts ? person.parts[key] : null
                 if (!part || !part.description || reportedFact(part) === null) continue
                 rows.push({part: key, label: labels[key], subjectId: person.subjectId,
-                    description: String(part.type || ""), colorKey: part.colorKey || "",
-                    colorLabel: part.colorLabel || "", updatedAt: part.updatedAt})
+                    description: factText(part.type, part.typeEn, part.typeKey), colorKey: part.colorKey || "",
+                    colorLabel: factText(part.colorLabel, part.colorEn, part.colorKey), updatedAt: part.updatedAt})
             }
         }
         return rows
@@ -1340,7 +1365,8 @@ Item {
             const merged = Object.assign({}, lead, {rows: order.filter(k => rows[k]).map(k => rows[k])})
             if (!appearanceText(merged).length) {
                 const described = people.find(p => appearanceText(p).length)
-                if (described) { merged.description = described.description; merged.marking = described.marking }
+                if (described) Object.assign(merged, {description: described.description, descriptionEn: described.descriptionEn,
+                    marking: described.marking, markingEn: described.markingEn})
             }
             return [merged]
         }
@@ -1376,7 +1402,7 @@ Item {
         if (item.identityConfirmed === true && String(item.name || "").trim()) {
             if (item.subjectId === "jason_duval" || item.name === "杰森·杜瓦尔") return qsTr("杰森")
             if (item.subjectId === "lucia_caminos" || item.name === "露西娅·卡米诺斯") return qsTr("露西娅")
-            return String(item.name)
+            return factText(item.name, item.nameEn)
         }
         switch (item.subjectId) {
         case "suspect_a": return qsTr("嫌犯 A")
@@ -1399,9 +1425,9 @@ Item {
         return Qt.rgba(level,79/255*level,216/255*level,1)
     }
     function appearanceText(item) {
-        const parts = [String(item.description || item.marking || "")]
-            .filter((text,index,array) => text && array.indexOf(text) === index)
-        return tidyIdentity(parts.join(" · ")) || (item.known === true || item.identityConfirmed === true ? qsTr("已知外貌") : "")
+        const label = item.description ? factText(item.description, item.descriptionEn)
+            : factText(item.marking, item.markingEn)
+        return tidyIdentity(label) || (item.known === true || item.identityConfirmed === true ? qsTr("已知外貌") : "")
     }
     // The engine appends every reported attribute, so one person can read
     // "拉丁裔女性 · 健壮体型 · 女性 · 30多岁". Drop repeated or contained words
@@ -1850,14 +1876,14 @@ Item {
         case "警方已确认身份": return qsTr("警方已确认身份")
         case "嫌犯分头行动": return qsTr("嫌犯分头行动")
         case "多名嫌犯": return qsTr("多名嫌犯")
-        default: return String(fact?.label || "")
+        default: return fact ? factText(fact.label, fact.labelEn) : ""
         }
     }
     function threatLabel(fact) {
         switch (fact?.label) {
         case "确认持械": return qsTr("确认持械")
         case "可能持械": return qsTr("可能持械")
-        default: return fact ? String(fact.label || "") : ""
+        default: return fact ? factText(fact.label, fact.labelEn) : ""
         }
     }
     function inputMajorEvent() {
@@ -2340,8 +2366,8 @@ Item {
                                             Layout.fillWidth: true
                                             centerShortText: false
                                             text: root.mobilityText(mobilityBlock.presented)
-                                            Accessible.name: root.mobilityText(mobilityBlock.presented) + (mobilityBlock.presented && mobilityBlock.presented.colorLabel
-                                                ? "，" + mobilityBlock.presented.colorLabel : "")
+                                            Accessible.name: [root.mobilityText(mobilityBlock.presented), root.mobilityPaintText(mobilityBlock.presented)]
+                                                .filter(v => v).join(" · ")
                                             color: mobilityBlock.presented ? root.factValueInk(mobilityBlock.presented.updatedAt, false) : root.cInkPrimary
                                             font.pixelSize: root.pxBody
                                             typeWeight: Font.Medium
@@ -2397,7 +2423,7 @@ Item {
                                             Layout.alignment: Qt.AlignVCenter
                                             Layout.fillWidth: true
                                             centerShortText: false
-                                            text: locationBlock.presented ? String(locationBlock.presented.place) : ""
+                                            text: root.locationText(locationBlock.presented)
                                             color: locationBlock.presented ? root.factValueInk(locationBlock.presented.updatedAt, false) : root.cInkPrimary
                                             font.pixelSize: root.pxBody
                                             typeWeight: Font.Medium
@@ -2655,6 +2681,8 @@ Item {
                                                                     height: parent.height
                                                                     verticalAlignment: Text.AlignVCenter
                                                                     text: garmentPresence.content ? garmentPresence.content.description : ""
+                                                                    Accessible.name: garmentPresence.content
+                                                                        ? [garmentPresence.content.colorLabel, text].filter(v => v).join(" · ") : ""
                                                                     horizontalAlignment: Text.AlignLeft
                                                                     elide: Text.ElideRight; wrapMode: Text.NoWrap
                                                                     inkKey: "clothing:"+garment.subjectId+":"+garment.partKey

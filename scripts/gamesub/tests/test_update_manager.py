@@ -2,6 +2,8 @@
 import hashlib
 import io
 import json
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -107,6 +109,47 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(u.database_notice(self.root, data)['resources'], ['npc'])
         data['resource_deltas'][0]['target'] = 'different'
         self.assertEqual(u.database_notice(self.root, data), {})
+
+    def test_recovery_command_after_process_dies_during_replace(self):
+        u.write_json(self.cache/'pending.json', {'dummy': 2})
+        (self.cache/'package.zip').write_bytes(self.archive)
+        child = """
+import json, os, sys
+from pathlib import Path
+from gamesub import update_manager as u
+
+root = Path(sys.argv[1])
+u.read_offer = lambda *_: json.loads(sys.argv[2])
+replace = os.replace
+def interrupt(source, target):
+    replace(source, target)
+    if target == root/'ui/Hud.qml':
+        os._exit(42)
+os.replace = interrupt
+u.apply(root, root/'.updates')
+"""
+        result = subprocess.run([sys.executable, '-B', '-c', child, str(self.root), json.dumps(self.offer)])
+        self.assertEqual(result.returncode, 42)
+        self.assertEqual(self.hud.read_text(), 'new HUD')
+        self.assertEqual(u.installed(self.root), 1)
+        journal = self.cache/'transaction.json'
+        self.assertTrue(journal.is_file())
+        backup = self.cache/'backup/ui/Hud.qml'
+        old = backup.read_bytes()
+        backup.unlink()
+        args = [sys.executable, '-B', u.__file__, 'recover', str(self.root)]
+        failed = subprocess.run(args, capture_output=True)
+        self.assertNotEqual(failed.returncode, 0)
+        self.assertIn('detail', json.loads(failed.stdout))
+        self.assertTrue(journal.is_file())
+        backup.write_bytes(old)
+        result = subprocess.run(args, check=True, capture_output=True)
+        self.assertEqual(json.loads(result.stdout)['status'], 'recovered')
+        self.assertEqual(self.hud.read_text(), 'old HUD')
+        self.assertEqual(u.installed(self.root), 1)
+        self.assertFalse(journal.exists())
+        self.assertFalse((self.cache/'pending.json').exists())
+        self.assertEqual(u.apply(self.root, self.cache)['status'], 'none')
 
     def test_partial_install_rolls_back(self):
         u.write_json(self.cache/'pending.json', {'dummy':2})

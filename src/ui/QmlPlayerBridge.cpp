@@ -60,7 +60,7 @@ namespace {bool prepareStartupPreset(const engine::PresetEntry& entry, engine::C
 }
 } // namespace
 QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesystem::path dataDirectory,
-                                QObject* parent)
+                                QObject* parent, const QString& gameSubStartupError)
     : QObject(parent), impl_(std::make_unique<Impl>(engine, std::move(dataDirectory))) {
     if (auto* app = qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
         connect(app, &QGuiApplication::applicationStateChanged, this, [this](Qt::ApplicationState state) {
@@ -68,7 +68,10 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
         });
     }
     liveTranslation_ = new LiveTranslation(QString::fromStdWString(impl_->dataDir.wstring()), this);
-    gameSub_ = new GameSubController(this);
+    gameSub_ = new GameSubController(this, gameSubStartupError);
+    if (gameSub_->startupBlocked()) {
+        QTimer::singleShot(0, this, [this] { emit notice(gameSub_->statusText(), true); });
+    }
     auto* gameSubUpdates = new GameSubUpdates(*gameSub_, this);
     gameSubUpdates_ = gameSubUpdates;
     connect(gameSubUpdates, &GameSubUpdates::notice, this, &QmlPlayerBridge::notice);

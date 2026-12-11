@@ -324,8 +324,21 @@ def recover(root, cache):
     shutil.rmtree(path_in(cache, 'backup'), ignore_errors=True)
     return True
 
+def recover_interrupted(root, cache):
+    if not path_in(cache, 'transaction.json').exists():
+        return {'status': 'none'}
+    # Discard this attempt before clearing the journal. A crash during recovery
+    # must never cause the same partially applied package to be retried.
+    for name in ('pending.json', 'package.zip'):
+        path_in(cache, name).unlink(missing_ok=True)
+    recover(root, cache)
+    return {'status': 'recovered'}
+
+
 def apply(root, cache):
-    recovered = recover(root, cache)
+    recovery = recover_interrupted(root, cache)
+    if recovery['status'] == 'recovered':
+        return recovery
     pending = path_in(cache, 'pending.json')
     if not pending.exists():
         return {'status': 'none'}
@@ -337,8 +350,6 @@ def apply(root, cache):
         archive = path_in(cache, 'package.zip')
         if archive.stat().st_size != plugin['bytes'] or digest(archive) != plugin['sha256']:
             raise ValueError('Invalid staged GameSub archive')
-        if recovered:
-            raise ValueError('Interrupted GameSub update was rolled back')
         backup = path_in(cache, 'backup')
         if backup.exists():
             shutil.rmtree(backup)
@@ -374,7 +385,7 @@ def apply(root, cache):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command', choices=('check','stage','apply','config'))
+    p.add_argument('command', choices=('check','stage','apply','recover','config'))
     p.add_argument('root', type=Path)
     p.add_argument('revision', type=int, nargs='?')
     a = p.parse_args()
@@ -389,7 +400,7 @@ def main():
             cache = path_in(root, '.updates')
             cache.mkdir(exist_ok=True)
             answer = (stage(root, cache, a.revision) if a.command == 'stage'
-                      else {'check': check, 'apply': apply}[a.command](root, cache))
+                      else {'check': check, 'apply': apply, 'recover': recover_interrupted}[a.command](root, cache))
         print(json.dumps(answer, ensure_ascii=True), flush=True)
     except (*RECOVERABLE, KeyError, TypeError, AttributeError) as exc:
         print(json.dumps({'status': 'error', 'detail': str(exc)[:350]}, ensure_ascii=True), flush=True)
