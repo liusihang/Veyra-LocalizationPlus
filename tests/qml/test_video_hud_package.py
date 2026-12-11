@@ -59,7 +59,9 @@ def main():
                    'GameSub/ui/fonts/SourceHanSansSC-Medium.otf', 'GameSub/ui/fonts/SpoqaHanSansNeo-Medium.ttf',
                    'GameSub/ui/fonts/OFL-SpoqaHanSansNeo.txt', 'GameSub/ui/fonts/SUIT-Regular.ttf',
                    'GameSub/ui/fonts/SUIT-Medium.ttf', 'GameSub/ui/fonts/SUIT-Bold.ttf',
-                   'GameSub/ui/fonts/OFL-SUIT.txt', 'GameSub/ui/icons/clue-identity.svg',
+                   'GameSub/ui/fonts/OFL-SUIT.txt', 'GameSub/ui/fonts/SourceHanSans-VF.ttf.ttc',
+                   'GameSub/ui/fonts/NotoSans-VF.ttf', 'GameSub/ui/fonts/OFL-NotoSans.txt',
+                   'GameSub/ui/icons/clue-identity.svg',
                    'GameSub/ui/icons/speaker-military.svg'} <= set(names)
                   and all(n.startswith('GameSub/ui/') for n in names))
             package.extractall(work)

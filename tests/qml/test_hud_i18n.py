@@ -9,8 +9,8 @@ from tempfile import TemporaryDirectory
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QT_QUICK_BACKEND", "software")
 
-from PySide6.QtCore import QRectF, QTranslator, QUrl
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QPointF, QRectF, QTranslator, QUrl
+from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication, QTextLayout
 from PySide6.QtQml import QQmlApplicationEngine, QJSValue
 from PySide6.QtQuick import QQuickItem
 from PySide6.QtTest import QTest
@@ -98,12 +98,15 @@ Window {
         status = {
             "visual": {"state": "regained", "updatedAt": 97},
             "action": {"state": "pursuit", "label": "重新目视", "updatedAt": 97},
+            "mobility": {"mode": "car", "description": "青绿色四门轿车", "updatedAt": 96},
             "location": {"place": "Ocean Beach", "source": "cctv",
                          "kind": "known", "role": "police_destination", "updatedAt": 95},
             "threat": {"label": "可能持械", "certainty": "possible", "updatedAt": 96},
             "appearances": [{"subjectId": "lucia_caminos", "identityConfirmed": True,
                              "name": "露西娅·卡米诺斯", "description": "Light jacket", "updatedAt": 96},
                             {"subjectId": "suspect_b", "description": "Blue trousers", "updatedAt": 98}],
+            "clothing": [{"subjectId": "suspect_b", "parts": {
+                "top": {"type": "夹克", "description": "夹克", "updatedAt": 98}}}],
             "deployments": [{"unit": "空中单位", "stage": "en_route", "updatedAt": 96}],
         }
         assert hud.setProperty("hudState", dict(
@@ -119,6 +122,7 @@ Window {
         "de": ("Wieder in Sicht", "Vor 3 Sek.", {"Leitstelle", "Militär", "Lufteinheit"},
                "NPC: ", "Lufteinheit unterwegs"),
         "zh-TW": ("重新目視", "3秒前", {"調度中心", "軍方", "空中單位"}, "路人：", "空中單位在途中"),
+        "ja": ("目視回復", "3秒前", {"指令室", "軍", "航空部隊"}, "通行人：", "航空部隊が移動中"),
     }.items():
         translator = CatalogTranslator(entries, locale)
         if locale != "zh-CN":
@@ -152,9 +156,45 @@ Window {
             assert ((badge_bounds.right() <= headline_bounds.left()) if corner == "topLeft"
                     else (headline_bounds.right() <= badge_bounds.left())), case
             assert abs(badge_bounds.center().y() - headline_bounds.center().y()) < 1, case
+            def ink_center(item):
+                rectangle = QFontMetricsF(item.property("font")).tightBoundingRect(item.property("text"))
+                y = item.property("baselineOffset") + rectangle.center().y()
+                return item.mapToScene(QPointF(0, y)).y()
+
+            for key in ("Mobility", "Location"):
+                icon = card.findChild(QQuickItem, f"police{key}Glyph")
+                label = card.findChild(QQuickItem, f"police{key}Label")
+                value = card.findChild(QQuickItem, f"police{key}Value")
+                centers = [bounds(icon).center().y(), ink_center(label), ink_center(value)]
+                assert abs(centers[0] - centers[1]) <= .75, (case, key, centers)
+                # The separately rounded ticker line may sit a fraction of
+                # a device pixel to either side of the common centre.
+                assert max(centers) - min(centers) <= 1, (case, key, centers)
             panel = win.findChild(QQuickItem, "policeStatusPanel")
             assert 260 <= bounds(card).width() <= 300 and play_area.contains(bounds(card)), case
             assert panel.property("radius") == 0 and abs(panel.property("color").alphaF() - .60) < .003, case
+            headline_font = headline_item.property("font")
+            card_families = {"zh-CN": "Source Han Sans SC VF", "zh-TW": "Source Han Sans TC VF",
+                             "ja": "Source Han Sans VF", "ko": "SUIT", "en": "Noto Sans", "de": "Noto Sans"}
+            assert headline_font.family() == card_families[locale], (case, headline_font.family())
+            labels = (
+                (headline_item, QFont.Bold),
+                (badge.findChild(QQuickItem, "policeStatusBadgeLabel"), QFont.DemiBold),
+                (card.findChild(QQuickItem, "policeLocationLabel"), QFont.Normal),
+                (next(x for x in descendants(card)
+                      if x.objectName() == "policeClothingDescription" and x.isVisible()), QFont.Medium),
+            )
+            for item, weight in labels:
+                font = item.property("font")
+                assert font.weight() == weight, (case, item.objectName(), font.weight())
+                if font.family() != "SUIT":
+                    assert font.variableAxisValue(QFont.Tag("wght")) == weight, (case, item.objectName())
+            layout = QTextLayout(headline_item.property("text"), headline_font)
+            layout.beginLayout()
+            layout.createLine().setLineWidth(1000)
+            layout.endLayout()
+            actual_faces = {run.rawFont().familyName() for run in layout.glyphRuns()}
+            assert actual_faces == {card_families[locale]}, (case, actual_faces)
             assert "spoqa" in police.property("uiFont").lower(), case
             assert all(0 < p.width() <= 620 and play_area.contains(bounds(p)) for p in plates), case
             assert min(p.width() for p in plates) < 300, case
@@ -181,7 +221,7 @@ Window {
     assert not warnings, warnings
     for _, win, _, _, _ in scenes:
         win.close()
-    print("HUD i18n: 5 interface languages, both corners, unchanged captions and police facts")
+    print("HUD i18n: 6 interface languages, both corners, region-specific card fonts and unchanged radio fonts")
 
 
 if __name__ == "__main__":

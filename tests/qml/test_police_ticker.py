@@ -437,33 +437,49 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         check(stage+' roadblock retains a clear deployment or set label',val(visible('policeDeploymentLabel')[0],'text') == label)
     apply(dict(deployments=[dict(unit='空中单位',stage='reported',updatedAt=98)]),short)
     check('unspecified support mention is subtitle-only',not visible('policeDeploymentChip') and val(hud,'supportNotice') is None)
-    states = [('reported',True,'white'),('responding',False,'grey'),('pursuit',False,'white'),
-              ('visual_lost',False,'white'),('heat_known',False,'red'),
-              ('heat_unknown',True,'red'),('inactive',False,'dark')]
-    caption_stroke_pixel = None
-    for state,dashed,tone in states:
+    states = (
+        ('reported', '#ffffff', True), ('responding', '#999999', False),
+        ('pursuit', '#ffffff', False), ('visual_lost', '#ffffff', False),
+        ('heat_known', '#ed2939', False), ('heat_unknown', '#ed2939', True),
+        ('inactive', '#3b3b3b', False),
+    )
+    for state, tone, hollow in states:
         sample = copy.deepcopy(base)
-        sample['wantedStyle'] = dict(state=state,updatedAt=99)
-        apply(sample,short)
-        frame = win.findChild(QObject,'policeStatusOutline')
-        color = val(frame,'strokeColor')
-        check(state+' uses the wanted-star perimeter type',val(frame,'dashed') == dashed)
-        check(state+' uses the wanted-star palette',
-              (color.redF() > color.greenF()*2 if tone=='red' else
-               abs(color.redF()-color.greenF()) < .01 and
-               (color.redF() > .98 if tone=='white' else .55 < color.redF() < .65 if tone=='grey' else color.redF() < .3)))
-        # v1.1 v2: a flat 60% plate without outlines; the wanted state is the header badge colour.
+        sample['wantedStyle'] = dict(state=state, updatedAt=99)
+        apply(sample, short)
         badge = win.findChild(QObject,'policeStatusBadge')
-        expected = {'reported':'#8c74e0','responding':'#5fd6be','pursuit':'#e46c9c','visual_lost':'#9c6a82',
-                    'heat_known':'#ff3b4a','heat_unknown':'#ff8a4c','inactive':'#5a5f66'}[state]
-        check(state+' shows its wanted state as the header badge colour',
-              badge.isVisible() and val(badge,'color').name() == expected)
+        label = win.findChild(QObject,'policeStatusBadgeLabel')
+        border = QQmlExpression(engine.rootContext(), badge, 'border.width').evaluate()[0]
+        stroke = QQmlExpression(engine.rootContext(), badge, 'border.color').evaluate()[0]
+        fill = val(badge,'color')
+        check(state+' uses the old wanted-star colour and hollow/solid form',
+              badge.isVisible() and (border, stroke.name()) == (1 if hollow else 0, tone)
+              and (fill.alpha() == 0 if hollow else fill.alpha() == 255 and fill.name() == tone))
+        check(state+' badge text contrasts with its fill',
+              val(label,'color').name() == (tone if hollow else '#ffffff' if state == 'inactive' else '#0d0f14'))
+        frame = win.findChild(QObject,'policeStatusOutline')
         check(state+' draws no detail-card outline', not frame.isVisible())
         caption_frame = win.findChild(QObject,'policeCaptionOutline')
         check(state+' leaves the radio plate without an outline',
               caption_frame is None or not caption_frame.isVisible() or val(caption_frame,'strokeColor').alphaF() == 0)
-        image = win.grabWindow()
-        image.save(str(args.out_dir/(state+'.png')))
+        win.grabWindow().save(str(args.out_dir/(state+'.png')))
+
+    lost = dict(base, wantedStyle=dict(state='visual_lost', updatedAt=99))
+    apply(lost, short)
+    hud.setProperty('reducedMotion', False)
+    pulse_colours = set()
+    for _ in range(22):
+        pulse_colours.add(val(badge, 'color').name())
+        if {'#ffffff', '#cccccc', '#999999'} <= pulse_colours:
+            break
+        QTest.qWait(50)
+    check('lost sight pulses through the old white-to-grey steps',
+          {'#ffffff', '#cccccc', '#999999'} <= pulse_colours)
+    hud.setProperty('reducedMotion', True)
+    QTest.qWait(270)
+    check('reduced motion holds the badge at white', val(badge, 'color').name() == '#ffffff'
+          and not val(win.findChild(QObject, 'wantedPulseTimer'), 'running'))
+    apply(dict(base, wantedStyle=dict(state='inactive', updatedAt=99)), short)
     # The detail card idles out, while confirmed backend knowledge stays intact.
     hud.setProperty('currentTimeSec',200.)
     QTest.qWait(80)

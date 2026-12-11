@@ -19,6 +19,14 @@
   from the Korean HUD redesign (PR #4), used for Korean HUD and subtitle text.
   See `OFL-SUIT.txt`.
 
+- `SourceHanSans-VF.ttf.ttc`: unmodified TrueType variable collection from
+  [Adobe Source Han Sans 2.005R](https://github.com/adobe-fonts/source-han-sans/blob/2.005R/Variable/OTC/SourceHanSans-VF.ttf.ttc).
+  The police status card requests the SC, TC, Hong Kong, or Japanese face by
+  interface locale and sets the weight axis. See `OFL-SourceHanSans.txt`.
+- `NotoSans-VF.ttf`: unmodified variable font from
+  [Google Fonts](https://github.com/google/fonts/tree/2984c575fdce412ee02b2baaba67672b9a9434d8/ofl/notosans).
+  It supplies the Latin, Greek and Cyrillic police status text. See `OFL-NotoSans.txt`.
+
 These fonts use the SIL Open Font License 1.1. Keep the license files with the
 fonts in the independent `GameSub/ui` package. The player does not install them
 as system fonts.

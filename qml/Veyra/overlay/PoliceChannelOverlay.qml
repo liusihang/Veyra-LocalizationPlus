@@ -323,11 +323,11 @@ Item {
     // Reserve the full seconds/minutes range before the first clock tick.
     readonly property real ageColumnWidth: Math.ceil(ageMetrics.advanceWidth(qsTr("%1分钟前").arg(999)))
     readonly property real chipAgeColumnWidth: Math.ceil(Math.max(ageMetrics.advanceWidth(qsTr("%1秒前").arg(59)), ageMetrics.advanceWidth(qsTr("%1分钟前").arg(1))))
-    FontMetrics { id: metaMetrics; font.family: root.labelFont; font.pixelSize: root.pxMeta; font.weight: Font.Medium }
-    FontMetrics { id: supportMetrics; font.family: root.labelFont; font.pixelSize: root.pxMeta; font.weight: Font.Medium }
-    FontMetrics { id: depMetrics; font.family: root.labelFont; font.pixelSize: root.pxBody; font.weight: Font.Medium }
-    FontMetrics { id: smallMetaMetrics; font.family: root.labelFont; font.pixelSize: Math.max(11,root.pxMeta-1); font.weight: Font.Medium }
-    FontMetrics { id: ageMetrics; font.family: root.labelFont; font.pixelSize: root.pxMeta; font.weight: Font.Medium }
+    CardMetrics { id: metaMetrics; font.pixelSize: root.pxMeta }
+    CardMetrics { id: supportMetrics; font.pixelSize: root.pxMeta }
+    CardMetrics { id: depMetrics; font.pixelSize: root.pxBody }
+    CardMetrics { id: smallMetaMetrics; font.pixelSize: Math.max(11,root.pxMeta-1) }
+    CardMetrics { id: ageMetrics; font.pixelSize: root.pxMeta }
 
     FontLoader { id: policeChineseFont; source: "fonts/SourceHanSansSC-Medium.otf" }
     FontLoader { id: policeEnglishFont; source: "fonts/RobotoCondensed-Medium.ttf" }
@@ -371,6 +371,71 @@ Item {
         return /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u.test(text) ? uiFont : englishFont
     }
     onLabelFontChanged: Qt.callLater(arrangeStatusContent)
+
+    // The bundled TrueType collection registers all regional families.
+    // Select a face explicitly so Chinese labels do not inherit Korean or JP glyphs.
+    FontLoader { id: cardEastAsian; source: "fonts/SourceHanSans-VF.ttf.ttc" }
+    FontLoader { id: cardLatin; source: "fonts/NotoSans-VF.ttf" }
+    readonly property string cardLocale: HudLanguage.cardFontLocale(uiLocale || labelLocale || Qt.uiLanguage)
+    readonly property string cardCjkFamily: cardEastAsian.status !== FontLoader.Ready
+        ? policeChineseFont.name
+        : cardLocale === "zh-Hant" ? "Source Han Sans TC VF"
+        : cardLocale === "zh-HK" ? "Source Han Sans HC VF"
+        : cardLocale === "ja" ? "Source Han Sans VF"
+        : "Source Han Sans SC VF"
+    function cardFont(text) {
+        const value = String(text || "")
+        if (suitReady && (HudLanguage.hasHangul(value) || cardLocale === "ko" && !HudLanguage.hasHan(value)))
+            return suitMedium.name
+        if (cardEastAsian.status === FontLoader.Ready && HudLanguage.hasKana(value))
+            return "Source Han Sans VF"
+        if (HudLanguage.hasHan(value) || cardLocale.startsWith("zh-") || cardLocale === "ja")
+            return cardCjkFamily
+        if (HudLanguage.isRtl(cardLocale) && arabicFont.status === FontLoader.Ready)
+            return arabicFont.name
+        return cardLatin.status === FontLoader.Ready ? cardLatin.name : cardCjkFamily
+    }
+    function cardWeight(family, weight) {
+        return family.startsWith("Source Han Sans") && family.endsWith(" VF")
+            || family === cardLatin.name || family === arabicFont.name ? {wght: weight} : {}
+    }
+    onCardCjkFamilyChanged: Qt.callLater(arrangeStatusContent)
+    onCardLocaleChanged: Qt.callLater(arrangeStatusContent)
+
+    component CardText: HudText {
+        property int typeWeight: Font.Normal
+        readonly property string typeFamily: root.cardFont(text)
+        font.family: typeFamily
+        font.weight: typeWeight
+        font.variableAxes: root.cardWeight(typeFamily, typeWeight)
+    }
+    // Rows sit on the icon centreline. Align the painted text, not the
+    // font box, which reserves different space above and below the glyphs.
+    component CardRowText: CardText {
+        id: rowText
+        FontMetrics { id: rowMetrics; font: rowText.font }
+        readonly property rect inkBounds: rowMetrics.tightBoundingRect(rowText.text)
+        transform: Translate {
+            y: rowText.text.length
+                ? (rowText.height - rowText.inkBounds.height) / 2 - rowText.baselineOffset - rowText.inkBounds.y
+                : 0
+        }
+    }
+    component CardTicker: DispatchTicker {
+        property int typeWeight: Font.Medium
+        readonly property string typeFamily: root.cardFont(text)
+        font.family: typeFamily
+        font.weight: typeWeight
+        font.variableAxes: root.cardWeight(typeFamily, typeWeight)
+    }
+    component CardMetrics: FontMetrics {
+        property string sample: ""
+        property int typeWeight: Font.Normal
+        readonly property string typeFamily: root.cardFont(sample)
+        font.family: typeFamily
+        font.weight: typeWeight
+        font.variableAxes: root.cardWeight(typeFamily, typeWeight)
+    }
 
     component HudText: Text {
         font.family: root.labelFont
@@ -462,8 +527,8 @@ Item {
         ? Math.min(statusMaxHeight, 1080/statusPlacement.scale-48)
         : Math.max(0, Math.min(statusMaxHeight,
         designHeight*0.74-hudTopMargin-(hudScale > 0 ? topInset/hudScale : 0)))
-    FontMetrics { id: headlineMetrics; font.family: root.labelFont; font.pixelSize: root.pxHeadline; font.weight: Font.Bold }
-    FontMetrics { id: badgeMetrics; font.family: root.labelFont; font.pixelSize: root.pxAge; font.weight: Font.Bold }
+    CardMetrics { id: headlineMetrics; font.pixelSize: root.pxHeadline; sample: root.headerTitle; typeWeight: Font.Bold }
+    CardMetrics { id: badgeMetrics; font.pixelSize: root.pxAge; sample: root.statusBadgeText(); typeWeight: Font.DemiBold }
     function chipMeasure(label) { return metaMetrics.advanceWidth(label) + chipAgeColumnWidth + 38 }
     // These are upper bounds. Short reports use a compact card; long values
     // scroll inside the bounded column instead of extending into the picture.
@@ -809,7 +874,8 @@ Item {
         Component.onCompleted: { ready = true; value = targetColor }
     }
     property var textColors: ({})
-    component FactText: HudText {
+    component FactText: CardText {
+        typeWeight: Font.Medium
         id: inkText
         required property string inkKey
         property color targetInk: root.cInkPrimary
@@ -1291,7 +1357,7 @@ Item {
     readonly property int clothingRowCount: Math.min(3,Math.max(0,...appearanceColumns.map(p => p.rows.length)))
     readonly property real personColumnWidth: (statusContent.width - (appearanceColumns.length > 1 ? 24 : 0))
         / Math.min(2, Math.max(1, appearanceColumns.length))
-    FontMetrics { id: clothingMetrics; font.family: root.uiFont; font.pixelSize: root.pxBody; font.weight: Font.Medium }
+    CardMetrics { id: clothingMetrics; font.pixelSize: root.pxBody; typeWeight: Font.Medium }
     function clothingBandHeight(key) {
         return Math.ceil(clothingMetrics.height + 2)
     }
@@ -1399,7 +1465,7 @@ Item {
         default: return stage
         }
     }
-    // v1.1 status badge (one solid tag at the left of the header).
+    // Header badge uses the existing wanted-star state, colour and fill rules.
     readonly property string statusBadgeKey: wantedHeat ? wantedDisplayState
         : wantedDisplayState === "pursuit" ? "pursuit"
         : wantedDisplayState === "visual_lost" ? "visual_lost"
@@ -1413,17 +1479,6 @@ Item {
         case "heat_known": case "heat_unknown": return message("area_alert", qsTr("区域警戒"))
         case "inactive": return message("inactive", qsTr("未激活"))
         default: return message("responding", qsTr("正在响应"))
-        }
-    }
-    function statusBadgeColor() {
-        switch (statusBadgeKey) {
-        case "pursuit": return "#E46C9C"
-        case "visual_lost": return "#9C6A82"
-        case "reported": return "#8C74E0"
-        case "heat_known": return "#FF3B4A"
-        case "heat_unknown": return "#FF8A4C"
-        case "inactive": return "#5A5F66"
-        default: return "#5FD6BE"
         }
     }
     // Area-alert labels are split at " · ": badge "区域警戒" + title.
@@ -2110,7 +2165,7 @@ Item {
                                         Layout.minimumWidth: headerRow.edgeWidth
                                         Layout.maximumWidth: headerRow.edgeWidth
                                         Layout.preferredHeight: 18
-                                        // v1.1 status badge: solid tag, dark 11 Bold text.
+                                        // The badge, rather than the card perimeter, carries the wanted-star style.
                                         Rectangle {
                                             id: statusBadge
                                             objectName: "policeStatusBadge"
@@ -2118,21 +2173,24 @@ Item {
                                             anchors.verticalCenter: parent.verticalCenter
                                             width: Math.ceil(statusBadgeLabel.implicitWidth) + 12
                                             height: 18
-                                            color: root.statusBadgeColor()
-                                            HudText {
+                                            color: root.wantedOutline ? "transparent" : root.wantedRailTone
+                                            border.width: root.wantedOutline ? 1 : 0
+                                            border.color: root.wantedRailTone
+                                            CardRowText {
                                                 id: statusBadgeLabel
                                                 objectName: "policeStatusBadgeLabel"
                                                 anchors.centerIn: parent
                                                 text: root.statusBadgeText()
-                                                color: "#0D0F14"
+                                                color: root.wantedOutline ? root.wantedRailTone
+                                                    : root.statusBadgeKey === "inactive" ? root.wantedWhite : "#0D0F14"
                                                 font.pixelSize: root.pxAge
-                                                font.weight: Font.Bold
+                                                typeWeight: Font.DemiBold
                                                 textFormat: Text.PlainText
                                             }
                                         }
                                     }
 
-                                    DispatchTicker {
+                                    CardTicker {
                                         objectName: "policeVisualHeadline"
                                         textObjectName: "policeVisualHeadlineLine"
                                         Accessible.name: text
@@ -2141,14 +2199,13 @@ Item {
                                         Layout.minimumWidth: 0
                                         text: root.headerTitle
                                         color: root.isStandDown ? root.cText2 : root.cInkPrimary
-                                        font.family: root.labelFont
                                         font.pixelSize: root.pxHeadline
-                                        font.weight: Font.Bold
+                                        typeWeight: Font.Bold
                                         pixelsPerSecond: 28
                                     }
 
                                     // Independent visual-state age tag
-                                    HudText {
+                                    CardText {
                                         id: visualAge
                                         objectName: "policeVisualAge"
                                         transform: LayoutShift { item: visualAge }
@@ -2183,14 +2240,14 @@ Item {
                                         available: root.searchObj !== null
                                         revision: JSON.stringify([root.searchLabel, root.searchObj && root.searchObj.updatedAt])
                                     }
-                                    HudText {
+                                    CardText {
                                         Layout.fillWidth: true
                                         text: root.mergeSearch ? qsTr("搜索通报") : root.searchLabel
                                             horizontalAlignment: Text.AlignHCenter
                                         color: root.searchObj ? root.factValueInk(root.searchObj.updatedAt, false) : root.cInkSecondary
                                         font.pixelSize: root.pxMeta
                                     }
-                                    HudText {
+                                    CardText {
                                         objectName: "policeSearchAge"
                                         visible: false
                                         text: root.searchObj ? root.formatAge(root.searchObj.updatedAt, false) : ""
@@ -2260,16 +2317,16 @@ Item {
                                             name: modeKey === "aircraft" ? "speaker-air" : modeKey === "foot" ? "clue-foot"
                                                 : modeKey === "boat" ? "clue-boat" : "clue-vehicle"
                                         }
-                                        HudText {
+                                        CardRowText {
                                             objectName: "policeMobilityLabel"
                                             Layout.alignment: Qt.AlignVCenter
                                             text: (mobilityBlock.presented && (mobilityBlock.presented.mode === "foot"
                                                 || root.isAirborne(mobilityBlock.presented))) ? qsTr("移动") : qsTr("载具")
                                             color: root.cText2
                                             font.pixelSize: root.pxMeta
-                                            font.weight: Font.Normal
+                                            typeWeight: Font.Normal
                                         }
-                                        DispatchTicker {
+                                        CardTicker {
                                             objectName: "policeMobilityValue"
                                             alignShortRight: root.statusMirrored
                                             textObjectName: "policeMobilityValueLine"
@@ -2281,13 +2338,12 @@ Item {
                                             Accessible.name: root.mobilityText(mobilityBlock.presented) + (mobilityBlock.presented && mobilityBlock.presented.colorLabel
                                                 ? "，" + mobilityBlock.presented.colorLabel : "")
                                             color: mobilityBlock.presented ? root.factValueInk(mobilityBlock.presented.updatedAt, false) : root.cInkPrimary
-                                            font.family: root.captionFont(text)
                                             font.pixelSize: root.pxBody
-                                            font.weight: Font.Medium
+                                            typeWeight: Font.Medium
                                             pixelsPerSecond: 28
                                             Rectangle { objectName: "policeVehicleHighlight"; anchors.fill: parent; radius: 1; color: "white"; opacity: mobilityMotion.highlight; z: -1 }
                                         }
-                                        HudText {
+                                        CardText {
                                             objectName: "policeMobilityAge"
                                             Layout.alignment: Qt.AlignVCenter
                                             visible: false
@@ -2321,15 +2377,15 @@ Item {
                                             Layout.preferredHeight: root.clueIconSize
                                             name: root.locationIconName(locationBlock.presented)
                                         }
-                                        HudText {
+                                        CardRowText {
                                             objectName: "policeLocationLabel"
                                             Layout.alignment: Qt.AlignVCenter
                                             text: locationBlock.presented ? (locationBlock.presented.kind === "deployment" ? qsTr("警力部署点") : qsTr("已知位置")) : ""
                                             color: root.cText2
                                             font.pixelSize: root.pxMeta
-                                            font.weight: Font.Normal
+                                            typeWeight: Font.Normal
                                         }
-                                        DispatchTicker {
+                                        CardTicker {
                                             objectName: "policeLocationValue"
                                             alignShortRight: root.statusMirrored
                                             Layout.minimumWidth: 0
@@ -2338,13 +2394,12 @@ Item {
                                             centerShortText: false
                                             text: locationBlock.presented ? String(locationBlock.presented.place) : ""
                                             color: locationBlock.presented ? root.factValueInk(locationBlock.presented.updatedAt, false) : root.cInkPrimary
-                                            font.family: root.captionFont(text)
                                             font.pixelSize: root.pxBody
-                                            font.weight: Font.Medium
+                                            typeWeight: Font.Medium
                                             pixelsPerSecond: 28
                                             Rectangle { objectName: "policeLocationHighlight"; anchors.fill: parent; radius: 1; color: "white"; opacity: locationMotion.highlight; z: -1 }
                                         }
-                                        HudText {
+                                        CardText {
                                             objectName: "policeLocationAge"
                                             Layout.alignment: Qt.AlignVCenter
                                             visible: false
@@ -2375,7 +2430,7 @@ Item {
                                             anchors.left: parent.left
                                             anchors.verticalCenter: parent.verticalCenter
                                         }
-                                        HudText {
+                                        CardRowText {
                                             x: suspectsIcon.visible ? root.clueIconSize+root.clueGap : 0
                                             anchors.verticalCenter: parent.verticalCenter
                                             width: Math.max(0,parent.width-x-(appearanceBadges.width > 0 ? appearanceBadges.width+8 : 0))
@@ -2411,14 +2466,14 @@ Item {
                                                 radius: 0
                                                 color: root.cThreatBg
                                                 border.width: 0
-                                                HudText {
+                                                CardRowText {
                                                     id: threatText
                                                     objectName: "policeThreatLabel"
                                                     anchors.centerIn: parent
                                                     text: threatPresence.content ? String(root.threatLabel(threatPresence.content)) : ""
                                                     color: "#FFFFFF"
                                                     font.pixelSize: root.pxAge
-                                                    font.weight: Font.Bold
+                                                    typeWeight: Font.DemiBold
                                                 }
                                             }
                                             Rectangle {
@@ -2430,7 +2485,7 @@ Item {
                                                 color: "transparent"
                                                 border.width: 1
                                                 border.color: Qt.rgba(1,1,1,0.28)
-                                                HudText {
+                                                CardRowText {
                                                     id: identityText
                                                     objectName: "policeIdentityLabel"
                                                     anchors.centerIn: parent
@@ -2510,7 +2565,7 @@ Item {
                                                         // Name line (suspect A/B or a confirmed name). The generic
                                                         // suspect label is not repeated under the suspect row.
                                                         visible: root.personTitleShown(personAppearance.fact, personAppearance.activeSlot)
-                                                        HudText {
+                                                        CardText {
                                                             objectName: "policeAppearanceSubject"
                                                             Layout.fillWidth: true; Layout.minimumWidth: 0
                                                             text: root.appearanceSubjectLabel(personAppearance.fact)
@@ -2518,9 +2573,10 @@ Item {
                                                             color: personAppearance.fact.dyeMarked === true || String(personAppearance.fact.marking || "").indexOf("染料") >= 0 ? root.dyeTitleInk(personAppearance.fact) : root.cInkPrimary
                                                             Accessible.description: text + (personAppearance.fact.dyeMarked === true ? qsTr("，染料包墨迹") : "")
                                                             font.pixelSize: root.pxBody
+                                                            typeWeight: Font.Medium
                                                             elide: Text.ElideRight
                                                         }
-                                                        HudText { objectName: "policeAppearanceAge"; visible: false; text: root.formatAge(personAppearance.updatedAt,false) }
+                                                        CardText { objectName: "policeAppearanceAge"; visible: false; text: root.formatAge(personAppearance.updatedAt,false) }
                                                     }
                                                     Item {
                                                         width: parent.width
@@ -2528,7 +2584,7 @@ Item {
                                                         // Appearance line carries the only identity icon; garments indent below it.
                                                         visible: personLine.text.length > 0
                                                         ClueIcon { name: "clue-identity"; anchors.verticalCenter: parent.verticalCenter }
-                                                        DispatchTicker {
+                                                        CardTicker {
                                                             id: personLine
                                                             objectName: "policeAppearanceDescription"
                                                             textObjectName: "policeAppearanceDescriptionLine"
@@ -2538,15 +2594,14 @@ Item {
                                                             centerShortText: false
                                                             text: root.appearanceText(personAppearance.fact)
                                                             color: root.factValueInk(personAppearance.updatedAt,false)
-                                                            font.family: root.uiFont
-                                                            font.weight: Font.Medium
+                                                            typeWeight: Font.Medium
                                                             font.pixelSize: root.pxBody
                                                             pixelsPerSecond: 28
                                                             running: !personAppearance.retiring
                                                             resetKey: personAppearance.columnKey
                                                         }
                                                     }
-                                                    HudText { objectName: "policeAppearanceMarking"; visible: false; text: "" }
+                                                    CardText { objectName: "policeAppearanceMarking"; visible: false; text: "" }
                                                     Item {
                                                         width: parent.width
                                                         id: garmentArea
@@ -2601,7 +2656,7 @@ Item {
                                                                     targetInk: garmentPresence.content ? root.clothingInk(garmentPresence.content) : root.cInkPrimary
                                                                     font.pixelSize: root.pxBody
                                                                 }
-                                                                HudText { objectName: "policeClothingAge"; visible: false; text: garment.part ? root.formatAge(garment.part.updatedAt,false) : "" }
+                                                                CardText { objectName: "policeClothingAge"; visible: false; text: garment.part ? root.formatAge(garment.part.updatedAt,false) : "" }
                                                             }
                                                         }
                                                     }
@@ -2656,7 +2711,7 @@ Item {
                                         color: "transparent"
                                         border.width: 0
                                         ClueIcon { name: "clue-pair"; anchors.verticalCenter: parent.verticalCenter }
-                                        HudText {
+                                        CardText {
                                             id: susText
                                             x: root.clueIconSize + root.clueGap
                                             anchors.verticalCenter: parent.verticalCenter
@@ -2771,7 +2826,7 @@ Item {
                                                         Layout.preferredHeight: root.clueIconSize
                                                         name: root.stageIconName(depChip.st,depChip.modelData.unit,depChip.modelData.direction) + "-glyph"
                                                     }
-                                                    HudText {
+                                                    CardRowText {
                                                         id: depLabel
                                                         objectName: "policeDeploymentLabel"
                                                         Layout.alignment: Qt.AlignVCenter
@@ -2782,7 +2837,7 @@ Item {
                                                         elide: Text.ElideRight
                                                         font.pixelSize: root.pxBody
                                                     }
-                                                    HudText {
+                                                    CardText {
                                                         objectName: "policeDeploymentTime"
                                                         Layout.alignment: Qt.AlignVCenter
                                                         visible: false
@@ -2924,7 +2979,7 @@ Item {
                                         Layout.preferredHeight: root.clueIconSize
                                         name: majorPresence.content ? root.stageIconName(majorPresence.content.stage,majorPresence.content.unit,majorPresence.content.direction) + "-glyph" : "stage-pending-glyph"
                                     }
-                                    HudText {
+                                    CardRowText {
                                         id: noticeLabel
                                         Layout.alignment: Qt.AlignVCenter
                                         Layout.fillWidth: true
@@ -2938,7 +2993,7 @@ Item {
                             }
                             Item { Layout.fillWidth: true }
 
-                            HudText {
+                            CardText {
                                 visible: true
                                 text: majorPresence.content && root.unitKey(majorPresence.content) === "roadblock"
                                     ? root.message("roadblock", qsTr("路障")) : root.message("support", qsTr("支援"))

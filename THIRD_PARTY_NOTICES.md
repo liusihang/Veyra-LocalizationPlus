@@ -25,7 +25,7 @@ The upstream notice is retained in
 The optional RadioSub portable packages bundle embedded CPython 3.12.10, fixed Windows Python wheels,
 native C++ recognition DLLs (`gamesub_compat.dll`, `gs_stream_native.dll`), and the HUD fonts
 **Source Han Sans**, **Roboto Condensed**, **Spoqa Han Sans Neo**,
-**Noto Sans Arabic** and **SUIT** 2.0.5 (Korean text). Their SIL OFL 1.1
+**Noto Sans**, **Noto Sans Arabic** and **SUIT** 2.0.5 (Korean text). Their SIL OFL 1.1
 license texts are retained under `GameSub/ui/fonts/`.
 The source tree excludes user recordings, fingerprints and subtitle databases.
 

@@ -16,7 +16,8 @@ HUD_FONTS = ('SourceHanSansSC-Regular.otf', 'SourceHanSansSC-Medium.otf',
              'SpoqaHanSansNeo-Regular.ttf', 'SpoqaHanSansNeo-Medium.ttf',
              'SpoqaHanSansNeo-Bold.ttf', 'OFL-SpoqaHanSansNeo.txt',
              'NotoSansArabic.ttf', 'OFL-NotoSansArabic.txt',
-             'SUIT-Regular.ttf', 'SUIT-Medium.ttf', 'SUIT-Bold.ttf', 'OFL-SUIT.txt')
+             'SUIT-Regular.ttf', 'SUIT-Medium.ttf', 'SUIT-Bold.ttf', 'OFL-SUIT.txt',
+             'SourceHanSans-VF.ttf.ttc', 'NotoSans-VF.ttf', 'OFL-NotoSans.txt')
 
 
 def hud_files():

@@ -53,6 +53,18 @@ function text(locale, key, params) {
     return message.replace(/\{([a-z_]+)\}/g, (_, name) => String(params && params[name] || ""))
 }
 function unitId(item) { return item && (item.unitId || units[item.unit] || item.unit) || "support" }
+// Resolve the UI locale, not the independently selected subtitle pack.
+function cardFontLocale(locale) {
+    const tag = String(locale || "zh-Hans").toLowerCase().replace(/_/g, "-")
+    const language = base(tag)
+    if (language !== "zh") return language
+    if (/(?:^|-)hans(?:-|$)/.test(tag)) return "zh-Hans"
+    if (/(?:^|-)(?:hk|mo)(?:-|$)/.test(tag)) return "zh-HK"
+    if (/(?:^|-)(?:hant|tw)(?:-|$)/.test(tag)) return "zh-Hant"
+    return "zh-Hans"
+}
+function hasHan(text) { return /[\u3400-\u9fff\uf900-\ufaff\u{20000}-\u{323af}]/u.test(String(text || "")) }
+function hasKana(text) { return /[\u3041-\u3096\u30a1-\u30fa\uff66-\uff9d]/.test(String(text || "")) }
 function hasHangul(text) { return /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/.test(String(text || "")) }
 function isRtl(locale) { return ["ar","fa","ur","he"].indexOf(base(locale)) !== -1 }
 
