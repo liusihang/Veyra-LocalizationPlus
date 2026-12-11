@@ -1,16 +1,17 @@
 """Offline updater for independent GameSub subtitle resources (protocol 1)."""
-from contextlib import closing, contextmanager
+from contextlib import closing, nullcontext
 import gzip
-from heapq import heappop, heappush
-import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import sqlite3
 from tempfile import TemporaryDirectory
-from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, build_opener
+from urllib.request import build_opener
+
+from .update_assets import (DIGEST, FILENAME, HttpsRedirects, copy_bounded, document, fetch,
+                            integer, matches, need, secure_url)
+from .update_workflow import assert_selection, install_guard, select_assets, selection
 
 DEFAULT_INDEX = ('https://github.com/liusihang/GTAVI-LocalizationPlus-Translations'
                  '/releases/latest/download/index.json')
@@ -20,49 +21,7 @@ MAX_PATCH = 32 * 1024**2
 MAX_DATABASE = 4 * 1024**3
 SAFE_ID = re.compile(r'[A-Za-z0-9_-]+')
 SAFE_LOCALE = re.compile(r'[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}')
-DIGEST = re.compile(r'[0-9a-f]{64}')
-FILENAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,240}')
 TIERS = ('approved', 'community')
-
-
-def integer(value, minimum=1):
-    return type(value) is int and minimum <= value <= 2**63 - 1
-
-
-def need(ok, message):
-    if not ok:
-        raise ValueError(message)
-
-
-def matches(regex, value):
-    return isinstance(value, str) and regex.fullmatch(value) is not None
-
-
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        need(key not in result, f'duplicate JSON key: {key}')
-        result[key] = value
-    return result
-
-
-def document(data):
-    value = json.loads(data.decode('utf-8'), object_pairs_hook=unique_object)
-    need(isinstance(value, dict), 'expected a JSON object')
-    return value
-
-
-def secure_url(url):
-    parsed = urlsplit(url)
-    need(parsed.scheme == 'https' and parsed.hostname and not parsed.username and not parsed.password,
-         'update downloads require HTTPS')
-    return parsed
-
-
-class HttpsRedirects(HTTPRedirectHandler):
-    def redirect_request(self, request, fp, code, msg, headers, newurl):
-        secure_url(newurl)
-        return super().redirect_request(request, fp, code, msg, headers, newurl)
 
 
 def read_index(location, *, allow_legacy=False):
@@ -124,72 +83,9 @@ def validate_row(row, *, online=False):
         edges.add(edge)
 
 
-def plan(row, revision):
-    """Find the cheapest available forward chain; prefer the baseline on ties."""
-    full = row['baseline']
-    tip = row['resource_revision']
-    if revision == tip:
-        return []
-    if revision is None:
-        return [full]
-    edges = {}
-    for patch in row['patches']:
-        if patch['uncompressed_bytes'] <= MAX_PATCH:
-            edges.setdefault(patch['from_revision'], []).append(patch)
-    costs = {revision: 0}
-    queue = [(0, revision)]
-    previous = {}
-    while queue:
-        cost, version = heappop(queue)
-        if version == tip:
-            chain = []
-            while version != revision:
-                asset = previous[version]
-                chain.append(asset)
-                version = asset['from_revision']
-            return chain[::-1]
-        if cost != costs[version]:
-            continue
-        for asset in edges.get(version, ()):
-            new_cost = cost + asset['bytes']
-            after = asset['to_revision']
-            if new_cost < costs.get(after, full['bytes']):
-                costs[after] = new_cost
-                previous[after] = asset
-                heappush(queue, (new_cost, after))
-    return [full]
-
-
-@contextmanager
-def asset_source(asset, parent):
-    local = parent / asset['filename'] if parent else None
-    if local is not None and local.is_file() and local.resolve().parent == parent:
-        with local.open('rb') as stream:
-            yield stream
-    elif asset['url']:
-        secure_url(asset['url'])
-        with build_opener(HttpsRedirects()).open(asset['url'], timeout=30) as stream:
-            yield stream
-    else:
-        raise FileNotFoundError(asset['filename'])
-
-
-def copy_bounded(source, output, size, digest=None):
-    received = 0
-    while chunk := source.read(min(1024**2, size - received + 1)):
-        received += len(chunk)
-        need(received <= size, 'subtitle asset exceeds advertised size')
-        if digest:
-            digest.update(chunk)
-        output.write(chunk)
-    need(received == size, 'incomplete subtitle asset')
-
-
-def fetch(asset, parent, path):
-    digest = hashlib.sha256()
-    with asset_source(asset, parent) as source, path.open('wb') as output:
-        copy_bounded(source, output, asset['bytes'], digest)
-    need(digest.hexdigest() == asset['sha256'], f'SHA-256 mismatch: {asset["filename"]}')
+def plan(row, revision, *, force_full=False):
+    patches = (patch for patch in row['patches'] if patch['uncompressed_bytes'] <= MAX_PATCH)
+    return select_assets(revision, row['resource_revision'], patches, row['baseline'], force_full=force_full)
 
 
 def open_db(path, mode):
@@ -304,14 +200,19 @@ def resource_plan(target, row, *, force_full=False):
     if same_stream and observed and observed > row['resource_revision']:
         return {'mode': 'newer', 'revision': observed}, []
     revision = observed if compatible(installed, row) else None
-    chain = [row['baseline']] if force_full else plan(row, revision)
+    chain = plan(row, revision, force_full=force_full)
     if not chain:
         return {'mode': 'current', 'revision': revision}, []
-    return {'mode': 'available', 'revision': row['resource_revision'],
-            'bytes': sum(asset['bytes'] for asset in chain)}, chain
+    tip = row['resource_revision']
+    scope = ['subtitles', binding(row)]
+    full = row['baseline']
+    return {'mode': 'available', 'revision': tip, 'from_revision': revision,
+            'method': 'baseline' if chain == [full] else 'patch',
+            'bytes': sum(asset['bytes'] for asset in chain),
+            'selection': selection(scope, revision, tip, chain, fallback=full)}, chain
 
 
-def update_resource(root, row, parent, *, force_full=False):
+def update_resource(root, row, parent, *, force_full=False, expected_selection=None):
     validate_row(row)
     root = Path(root).resolve()
     parent = Path(parent).resolve() if parent is not None else None
@@ -323,6 +224,7 @@ def update_resource(root, row, parent, *, force_full=False):
     with closing(sqlite3.connect(lock, timeout=2)) as guard, guard:
         guard.execute('BEGIN IMMEDIATE')
         decision, chain = resource_plan(target, row, force_full=force_full)
+        assert_selection(expected_selection, decision.get('selection'))
         if decision['mode'] == 'different-tier':
             raise ValueError('installed tier differs; remove the old tier before switching')
         if not chain:
@@ -339,12 +241,13 @@ def update_resource(root, row, parent, *, force_full=False):
                         patches.append(decode_patch(download, asset, row))
                     apply_chain(target, row, patches)
                     return {'mode': 'patch', 'revision': row['resource_revision'],
-                            'bytes': sum(asset['bytes'] for asset in chain)}
+                            'bytes': sum(asset['bytes'] for asset in chain), 'from_revision': decision['from_revision']}
                 except (OSError, EOFError, ValueError, sqlite3.Error) as exc:
                     recovered = str(exc)
             install_baseline(target, row, parent, temp)
         return {'mode': 'baseline', 'revision': row['resource_revision'],
-                'bytes': row['baseline']['bytes'], **({'recovered_from': recovered} if recovered else {})}
+                'bytes': row['baseline']['bytes'], 'from_revision': decision['from_revision'],
+                **({'recovered_from': recovered} if recovered else {})}
 
 
 def audio_revisions(resources_path, locale):
@@ -377,18 +280,19 @@ def audio_revisions(resources_path, locale):
 
 def update(resources_path, install_root, locale, location, tier='approved', rid=None, *, force_full=False):
     index, parent = read_index(location)
-    resource_map = audio_revisions(resources_path, locale)
-    results = {}
-    for row in index['packs']:
-        name = row['resource_id']
-        if row['locale'].casefold() != locale.casefold() or row['tier'] != tier or (rid and name != rid):
-            continue
-        if resource_map.get(name) != row['audio_revision']:
-            results[name] = {'mode': 'incompatible-audio'}
-            continue
-        results[name] = update_resource(Path(install_root).resolve(), row, parent, force_full=force_full)
-    need(bool(results), 'no subtitle resource matches the requested locale and tier')
-    return results
+    with install_guard(Path(resources_path).resolve().parent):
+        resource_map = audio_revisions(resources_path, locale)
+        results = {}
+        for row in index['packs']:
+            name = row['resource_id']
+            if row['locale'].casefold() != locale.casefold() or row['tier'] != tier or (rid and name != rid):
+                continue
+            if resource_map.get(name) != row['audio_revision']:
+                results[name] = {'mode': 'incompatible-audio'}
+                continue
+            results[name] = update_resource(Path(install_root).resolve(), row, parent, force_full=force_full)
+        need(bool(results), 'no subtitle resource matches the requested locale and tier')
+        return results
 
 
 def published_languages(index):
@@ -407,34 +311,41 @@ def published_languages(index):
     return [{'id': locale, 'label': result[locale][:100]} for locale in sorted(result)]
 
 
-def player_update(resources_path, install_root, locale, location, *, install=False):
+def player_update(resources_path, install_root, locale, location, *, install=False, resource=None,
+                  expected_selection=None, tier='approved', force_full=False):
     index, parent = read_index(location, allow_legacy=True)
     if 'update_format' not in index:
         return {'status': 'legacy'}
     locales = published_languages(index)
-    rows = [row for row in index['packs'] if row['tier'] == 'approved'
+    rows = [row for row in index['packs'] if row['tier'] == tier
+            and (resource is None or row['resource_id'] == resource)
             and row['locale'].casefold() == locale.casefold()]
     if not rows:
         return {'status': 'unpublished', 'locales': locales}
-    bindings = audio_revisions(resources_path, locale)
-    root = Path(install_root).resolve()
-    results = {}
-    for row in rows:
-        name = row['resource_id']
-        if name not in bindings:
-            results[name] = {'mode': 'missing-audio'}
-        elif bindings[name] != row['audio_revision']:
-            results[name] = {'mode': 'incompatible-audio'}
-        else:
-            target = root / 'languages' / row['locale'] / (name + '.sqlite')
-            try:
-                need(target.resolve() == target.absolute(), 'subtitle installation must not traverse links')
-                decision, _ = resource_plan(target, row)
-                results[name] = (update_resource(root, row, parent) if install
-                                 and decision['mode'] == 'available' else decision)
-            except (OSError, EOFError, ValueError, sqlite3.Error) as exc:
-                results[name] = {'mode': 'failed', 'detail': str(exc)[:350]}
-    return {'status': 'ok', 'locales': locales, 'resources': results}
+    guard = install_guard(Path(resources_path).resolve().parent) if install else nullcontext()
+    with guard:
+        bindings = audio_revisions(resources_path, locale)
+        root = Path(install_root).resolve()
+        results = {}
+        for row in rows:
+            name = row['resource_id']
+            if name not in bindings:
+                results[name] = {'mode': 'missing-audio'}
+            elif bindings[name] != row['audio_revision']:
+                results[name] = {'mode': 'incompatible-audio'}
+            else:
+                target = root / 'languages' / row['locale'] / (name + '.sqlite')
+                try:
+                    need(target.resolve() == target.absolute(), 'subtitle installation must not traverse links')
+                    decision, _ = resource_plan(target, row, force_full=force_full)
+                    if install:
+                        assert_selection(expected_selection, decision.get('selection'))
+                    results[name] = (update_resource(root, row, parent, force_full=force_full,
+                                                    expected_selection=expected_selection) if install
+                                     and decision['mode'] == 'available' else decision)
+                except (OSError, EOFError, ValueError, sqlite3.Error) as exc:
+                    results[name] = {'mode': 'failed', 'detail': str(exc)[:350]}
+        return {'status': 'ok', 'locales': locales, 'resources': results}
 
 
 def main():
@@ -447,8 +358,9 @@ def main():
     p.add_argument('--index', default=DEFAULT_INDEX)
     a = p.parse_args()
     try:
-        need(matches(SAFE_LOCALE, a.locale), 'invalid subtitle language')
-        result = player_update(a.resources, a.root, a.locale, a.index, install=a.command == 'install')
+        from .data_updates import data_update
+        result = data_update(a.command, 'subtitles', a.resources, install_root=a.root,
+                             locale=a.locale, index=a.index)
     except (OSError, EOFError, ValueError, sqlite3.Error) as exc:
         print(json.dumps({'status': 'error', 'detail': str(exc)[:350]}), flush=True)
         return 1

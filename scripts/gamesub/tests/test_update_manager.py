@@ -76,6 +76,19 @@ class UpdateTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     u.extract(path,self.cache/'extracted')
 
+    def test_recognition_notice_handles_mixed_library_revisions(self):
+        u.write_json(self.root/'resources.json', {'resources': [
+            {'id': 'npc', 'revision': 'old'}, {'id': 'radio', 'revision': 'not-stock'}]})
+        data = dict(generation=3, resource_update_api=1,
+                    revisions={'npc':'new', 'radio':'stock'},
+                    supersedes=[{'npc':'old', 'radio':'stock'}],
+                    resource_deltas=[dict(resource='npc', base='old', target='new',
+                                          filename='npc.zip', url='https://example.com/npc.zip',
+                                          bytes=1000, sha256='f'*64)])
+        self.assertEqual(u.database_notice(self.root, data)['resources'], ['npc'])
+        data['resource_deltas'][0]['target'] = 'different'
+        self.assertEqual(u.database_notice(self.root, data), {})
+
     def test_partial_install_rolls_back(self):
         u.write_json(self.cache/'pending.json', {'dummy':2})
         (self.cache/'package.zip').write_bytes(self.archive)

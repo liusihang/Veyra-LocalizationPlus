@@ -27,6 +27,8 @@ def main(argv=None):
     updates.add_argument('--resource', help='Update just this resource')
     updates.add_argument('--tier', default='approved', choices=('approved', 'community'))
     updates.add_argument('--force-full', action='store_true', help='Repair by reinstalling the baseline')
+    from . import resource_updates
+    resource_updates.arguments(sub.add_parser('update-recognition', help='Apply or roll back a recognition update'))
     sub.add_parser('veyra-worker', help='从 Veyra 管道读取 PCM 并输出字幕状态')
     listen=sub.add_parser('listen', help='从音频输入实时识别并显示字幕')
     listen.add_argument('--device',type=device_id,required=True,help='devices 列出的录音编号或扬声器回环 ID（loopback:编号）')
@@ -49,6 +51,12 @@ def main(argv=None):
     if a.cmd=='veyra-worker':
         from .veyra_worker import run
         return run(a.db,a.config,a.resources,a.language,language_roots=a.language_root)
+    if a.cmd == 'update-recognition':
+        try:
+            print(json.dumps(resource_updates.run(a), ensure_ascii=False, indent=2))
+        except resource_updates.ERRORS as exc:
+            p.exit(1, f'error: {exc}\n')
+        return 0
     if a.cmd == 'update-subtitles':
         import sqlite3
         from .subtitle_updates import update

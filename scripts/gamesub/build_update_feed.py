@@ -6,7 +6,12 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import sys
 from zipfile import ZIP_DEFLATED, ZipFile
+
+sys.path.insert(0, str(Path(__file__).resolve().parent/'python'))
+from gamesub.recognition_offers import recognition_entries
+from gamesub.update_manager import MAX_MANIFEST, version
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -16,8 +21,16 @@ def main():
     p.add_argument('--key', required=True, type=Path)
     p.add_argument('--sequence', type=int, required=True)
     p.add_argument('--plugin', type=int, required=True)
-    p.add_argument('--database', type=Path, help='Optional signed database announcement JSON (no bundled data)')
+    p.add_argument('--database', type=Path, help='Optional database announcement JSON with resource delta descriptors')
     a = p.parse_args()
+    database = json.loads(a.database.read_text(encoding='utf-8')) if a.database else None
+    if database and ('resource_deltas' in database or 'resource_update_api' in database):
+        try:
+            recognition_entries(database)
+            if not version(database.get('generation')):
+                raise ValueError('Recognition announcement requires a positive generation')
+        except ValueError as exc:
+            p.error(str(exc))
     a.output.mkdir(parents=True, exist_ok=True)
     plugins = {}
     for host, root in (('2.2.2', a.v222), ('2.2.4', a.v224)):
@@ -42,7 +55,7 @@ def main():
         plugins[host] = {'abi': 1, 'revision': a.plugin, 'asset': path.name,
                          'bytes': path.stat().st_size, 'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
     payload = json.dumps({'schema': 1, 'product': 'Veyra-GameSub', 'sequence': a.sequence,
-                          'plugins': plugins, 'database': json.loads(a.database.read_text()) if a.database else None},
+                          'plugins': plugins, 'database': database},
                          ensure_ascii=False, separators=(',', ':')).encode('utf-8')
     # Use a regular file: Ed25519 pkeyutl requires a seekable input for a one-shot operation.
     import tempfile
@@ -51,8 +64,11 @@ def main():
         message.write_bytes(payload)
         signature = subprocess.check_output(['openssl','pkeyutl','-sign','-rawin',
                                              '-inkey', str(a.key), '-in', str(message)])
-    (a.output/'manifest.json').write_text(json.dumps({'payload': base64.b64encode(payload).decode('ascii'),
-                    'signature': base64.b64encode(signature).decode('ascii')}) + '\n', encoding='ascii')
+    envelope = (json.dumps({'payload': base64.b64encode(payload).decode('ascii'),
+                            'signature': base64.b64encode(signature).decode('ascii')}) + '\n').encode('ascii')
+    if len(envelope) > MAX_MANIFEST:
+        p.error('Signed announcement exceeds the player manifest limit')
+    (a.output/'manifest.json').write_bytes(envelope)
     print(plugins)
 
 if __name__ == '__main__':

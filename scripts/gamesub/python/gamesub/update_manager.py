@@ -180,15 +180,26 @@ def local_revisions(root):
     return {}
 
 def database_notice(root, data):
-    if not data or not version(data.get('generation')):
+    if not isinstance(data, dict) or not version(data.get('generation')):
         return {}
     current = local_revisions(root)
     if not current or current == data.get('revisions'):
         return {}
-    # Revisions include non-orderable content hashes; only notify known older resource sets.
-    if current not in data.get('supersedes', []):
+    # Existing full-library notices use the complete release snapshot. A
+    # signed delta additionally identifies an independently upgradable bank.
+    available = []
+    if data.get('resource_deltas'):
+        try:
+            from gamesub.recognition_offers import recognition_entries
+            _, deltas = recognition_entries(data)
+            available = sorted({a['resource'] for a in deltas if current.get(a['resource']) == a['base']})
+        except (ImportError, ValueError, TypeError):
+            pass  # Older runtimes/announcement schemas still get legacy notices.
+    if not available and current not in (data.get('supersedes') or []):
         return {}
     message = {'version': str(data['generation']), 'notes': str(data.get('notes', ''))[:400]}
+    if available:
+        message['resources'] = available
     if data.get('url'):
         message['url'] = safe_url(data['url'])
     return message

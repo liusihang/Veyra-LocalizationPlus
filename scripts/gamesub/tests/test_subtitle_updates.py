@@ -15,6 +15,8 @@ from zipfile import ZipFile
 from unittest.mock import patch
 
 from gamesub import subtitle_updates as updates
+from gamesub.data_updates import data_update
+from gamesub.update_workflow import install_guard
 
 
 def write_json(path, value):
@@ -186,6 +188,32 @@ class SubtitleUpdater(unittest.TestCase):
             self.assertEqual(updates.player_update(*args, install=True)['resources']['radio']['mode'],
                              'patch')
             self.assertEqual(select_rows(self.target)[0][4], '바뀐 문장')
+
+    def test_shared_entry_pins_subtitle_selection_and_serializes_writes(self):
+        manifest = self.root/'resources.json'
+        write_json(manifest, dict(version=1, resources=[]))
+        index = self.release/'index.json'
+        write_json(index, dict(schema_version=1, update_format=1, minimum_player_api=1, packs=[self.row]))
+        args = dict(locale='ko', resource='radio', install_root=self.root/'install', index=str(index))
+        with patch.object(updates, 'audio_revisions', return_value={'radio': 'audio1'}):
+            info = data_update('check', 'subtitles', manifest, **args)
+            self.assertEqual(info['activation'], 'worker-paused')
+            asset = info['resources']['radio']
+            self.assertEqual(asset['method'], 'baseline')
+            self.assertFalse((self.root/'.resource-versions').exists())
+            with install_guard(self.root):
+                with self.assertRaisesRegex(ValueError, 'already running'):
+                    data_update('install', 'subtitles', manifest, expected_selection=asset['selection'], **args)
+            self.assertFalse(self.target.exists())
+            self.make_baseline(2, '다른 버전')
+            write_json(index, dict(schema_version=1, update_format=1, minimum_player_api=1, packs=[self.row]))
+            answer = data_update('install', 'subtitles', manifest, expected_selection=asset['selection'], **args)
+            self.assertEqual(answer['resources']['radio']['mode'], 'failed')
+            self.assertFalse(self.target.exists())
+            chosen = data_update('check', 'subtitles', manifest, **args)['resources']['radio']['selection']
+            answer = data_update('install', 'subtitles', manifest, expected_selection=chosen, **args)
+            self.assertEqual(answer['resources']['radio']['mode'], 'baseline')
+            self.assertEqual(select_rows(self.target)[0][4], '다른 버전')
 
     @unittest.skipUnless(os.environ.get('GAMESUB_TRANSLATIONS_REPO'), 'cross-repository checkout not supplied')
     def test_published_wire_contract(self):

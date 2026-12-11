@@ -1,0 +1,32 @@
+# 指纹库增量更新
+
+统一调用和发布协议见 [数据更新接口 v1](DATA_UPDATES.md)。
+
+字幕译文使用 [字幕更新](SUBTITLE_UPDATES.md)。当更新新增、删除或替换音轨时，使用指纹库增量包；随指纹版本绑定的内置字幕一并更新。用户在 `languages/` 装的其他字幕包不会被覆盖，仍按音频修订号判断是否兼容。
+
+## 使用
+
+先让 Veyra 完成现有库的首次准备，然后退出 Veyra 和独立字幕程序。官方便携包的更新器解压后可直接双击 `Apply.cmd`，输入原来 `Veyra.exe` 所在目录。也可以在带本更新模块的版本中运行以下命令：
+
+```powershell
+$root = 'D:\Veyra\GameSub'
+& "$root\runtime\python.exe" -m gamesub update-recognition --install-root $root `
+  --package 'D:\Downloads\recognition-delta.zip' --sha256 '<公布的 SHA-256>'
+```
+
+若新版库有提供增量资产的签名组件公告，使用“检查字幕组件更新”刷新现有公告缓存，然后退出软件。将上面命令的 `--package` / `--sha256` 换成 `--offer 'D:\Veyra\GameSub\.updates\offer.json' --resource police_unified`，工具会核对签名、选择精确匹配的基线并下载。界面里的资源公告继续打开发布方的更新说明；没有公告也能用本地 ZIP。
+
+撤回最近一次更新：双击同一个更新包的 `Rollback.cmd`，或运行 `update-recognition --install-root $root --rollback --resource police_unified`。工具只切换指定库，保留当前启停和优先级设置。新、旧版本文件都保留在本机，以便回滚和重试。基线不符、准备未完成、磁盘不足或校验失败时，原清单仍然生效；没有匹配的增量时安装该版本的完整库。
+
+## 生成与验收
+
+```powershell
+python scripts/gamesub/package_resource_delta.py --base old/GameSub/resources.json `
+  --target new/GameSub/resources.json --resource police_unified --output police-delta.zip
+python scripts/gamesub/package_resource_installer.py --delta police-delta.zip `
+  --output police-update-win64.zip --readme update-instructions.txt
+```
+
+输入是两份**已经展开**的完整资源清单。生成器按资源字段配对文件，因此安装路径可以是旧版平铺、`recognition/` 或版本目录；基线仍以文件内容和修订号精确匹配。SQLite、按轨索引和复核模板传输相同偏移下发生变化的块，文件增删和长度变化也由新版清单定义。具有按轨索引的库使用首次准备流程的 `rebuild_candidate()` 重建候选倒排，无需下载候选数组；其它紧凑库仍可按文件块差量更新，下载体积取决于文件改动范围。改变识别后端或没有支持的资源布局时，分发完整库。
+
+发布前，在实际基线上安装、回滚并确认识别回放；安装器会逐个校验旧库和目标文件的 SHA-256，只在校验通过后切换 `resources.json`。可用生成器输出的 `resource`、`base`、`target`、`filename`、`bytes`、`sha256`，加 HTTPS 的 `url` 后放入现有组件签名公告的 `database.resource_deltas`；`database.revisions` 需列出目标修订。公告的 `database.url` 可指向本地安装包的说明或完整库。首次安装继续使用原有紧凑资源包。

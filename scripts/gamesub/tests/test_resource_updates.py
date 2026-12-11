@@ -1,0 +1,196 @@
+import hashlib
+import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import numpy as np
+
+from gamesub import resource_updates as delta
+from gamesub.data_updates import data_update
+from gamesub.prepare_resources import HASHES
+
+
+class RecognitionUpdateTests(unittest.TestCase):
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.base = self.make_resource('old', [0, 0, 1, 2], [7, 9])
+        self.target = self.make_resource('new', [0, 0, 1, 1, 4], [8, 7, 8, 10])
+        self.package = self.root/'test.zip'
+
+    def make_resource(self, revision, offsets, packed):
+        folder = self.root/revision
+        data = folder/'police'
+        data.mkdir(parents=True)
+        np.save(data/'test.track-postings.offsets.npy', np.array(offsets, '<u4'))
+        np.save(data/'test.track-postings.packed.npy', np.array(packed, '<u4'))
+        (data/'test.track-postings.index.json').write_text('{}')
+        counts = np.zeros(HASHES, dtype='<u4')
+        inverted = [[] for _ in range(11)]
+        for i, (lo, hi) in enumerate(zip(offsets, offsets[1:])):
+            for key in packed[lo:hi]:
+                counts[key] += 1
+                inverted[key].append(i << 2)
+        posting_offsets = np.zeros(HASHES+1, dtype='<u8')
+        numbers = np.where(counts > 1, 0, counts)
+        np.cumsum(numbers, dtype='<u8', out=posting_offsets[1:])
+        np.save(data/'test.postings.counts.npy', counts)
+        np.save(data/'test.postings.offsets.npy', posting_offsets)
+        np.save(data/'test.postings.packed.npy',
+                np.array([v for members in inverted if len(members) == 1 for v in members], '<u4'))
+        (data/'test.postings.index.json').write_text(
+            json.dumps(dict(source_rows=len(packed), stored_rows=int(posting_offsets[-1]), cap=1, frame_bits=2)))
+        for name, payload in [('tracks.sqlite', b'x'*9000+revision.encode()),
+                              ('metadata.sqlite', b'unchanged'), ('config.json', b'{}'),
+                              ('sub.sqlite', revision.encode()), ('shot.templates.json', b'{}'),
+                              ('shot.entries.npy', b'z'*4200), ('shot.packets.bin', revision.encode())]:
+            (data/name).write_bytes(payload)
+        item = dict(id='police_unified', backend='police_unified', revision=revision, enabled=False, priority=11,
+                    database='police/tracks.sqlite', config='police/config.json',
+                    police_metadata='police/metadata.sqlite', index='police/test.postings.index.json',
+                    track_index='police/test.track-postings.index.json', templates='police/shot.templates.json',
+                    subtitles={'zh-Hans': 'police/sub.sqlite', 'default': 'police/sub.sqlite'})
+        manifest = folder/'resources.json'
+        manifest.write_bytes(delta.encode(dict(version=1, resources=[dict(id='other', foo='other-lib'), item])))
+        return manifest
+
+    def build(self):
+        return delta.build(self.base, self.target, self.package, 'police_unified')
+
+    def test_round_trip_preserves_other_libraries_and_bundles(self):
+        original = self.base.read_bytes()
+        plan = self.build()
+        with ZipFile(self.package) as archive:
+            self.assertNotIn('blocks/index/data.packed.npy', archive.namelist())
+            self.assertNotIn('blocks/metadata.sqlite', archive.namelist())
+        root = self.base.parent
+        self.assertEqual(delta.change(root, self.package)['mode'], 'patch')
+        _, new = delta.manifest(self.base)
+        row = new['resources'][1]
+        self.assertEqual(new['resources'][0], json.loads(original)['resources'][0])
+        self.assertEqual(row['subtitles']['zh-Hans'], row['subtitles']['default'])
+        self.assertEqual(row['police_metadata'], 'police/metadata.sqlite')
+        self.assertFalse(row['enabled'])
+        delta.verify_files(delta.slots(row, root), plan['after'])
+        self.assertEqual(delta.change(root, self.package)['mode'], 'current')
+        self.assertEqual(delta.change(root, resource='police_unified', rollback=True)['mode'], 'rolled-back')
+        self.assertEqual(self.base.read_bytes(), original)
+        self.assertEqual(delta.change(root, self.package)['mode'], 'patch')
+        new['resources'][0]['foo'] = 'changed after update'
+        row['enabled'] = True
+        self.base.write_bytes(delta.encode(new))
+        delta.change(root, resource='police_unified', rollback=True)
+        restored = json.loads(self.base.read_bytes())['resources']
+        self.assertEqual(restored[0]['foo'], 'changed after update')
+        self.assertTrue(restored[1]['enabled'])
+        self.assertEqual(restored[1]['revision'], 'old')
+
+    def test_compact_bank_without_track_index_applies_file_blocks(self):
+        for manifest in (self.base, self.target):
+            doc = json.loads(manifest.read_bytes())
+            row = doc['resources'][1]
+            row.update(id='radio', backend='compact')
+            row.pop('track_index')
+            row.pop('templates')
+            manifest.write_bytes(delta.encode(doc))
+        plan = delta.build(self.base, self.target, self.package, 'radio')
+        with ZipFile(self.package) as archive:
+            self.assertIn('blocks/index/data.postings.packed.npy', archive.namelist())
+        self.assertEqual(delta.change(self.base.parent, self.package)['mode'], 'patch')
+        _, doc = delta.manifest(self.base)
+        delta.verify_files(delta.slots(doc['resources'][1], self.base.parent), plan['after'])
+
+    def test_wrong_base_and_interrupted_preparation_leave_manifest(self):
+        self.build()
+        root = self.base.parent
+        original = self.base.read_bytes()
+        (root/'prepare-needed.txt').write_text('need')
+        with self.assertRaisesRegex(ValueError, 'finish preparing'):
+            delta.change(root, self.package)
+        (root/'prepare-ready.txt').write_text('need')
+        (root/'police/tracks.sqlite').write_bytes(b'tampered')
+        with self.assertRaisesRegex(ValueError, 'checksum differs'):
+            delta.change(root, self.package)
+        self.assertEqual(self.base.read_bytes(), original)
+
+    def test_corrupt_rebuild_does_not_activate(self):
+        # The released target is authoritative. If it was built in a different
+        # posting order or a damaged download changed a row this must fail closed.
+        packed = self.target.parent/'police/test.postings.packed.npy'
+        np.save(packed, np.array([16, 16], dtype='<u4'))
+        self.build()
+        original = self.base.read_bytes()
+        with self.assertRaisesRegex(ValueError, 'checksum differs: index/packed'):
+            delta.change(self.base.parent, self.package)
+        self.assertEqual(self.base.read_bytes(), original)
+        self.assertFalse((self.base.parent/delta.VERSION_DIR/'police_unified'/'new').exists())
+
+    def test_future_recognition_catalog_check_install_and_rollback(self):
+        self.build()
+        payload = self.package.read_bytes()
+        install = self.root/'player'
+        cache = install/'.updates'
+        cache.mkdir(parents=True)
+        offer = cache/'offer.json'
+        offer.write_text('{}')
+        asset = dict(resource='police_unified', base='old', target='new', filename='test.zip',
+                     sha256=hashlib.sha256(payload).hexdigest(), bytes=len(payload),
+                     url='https://example.com/test.zip')
+        # Both a later release and a mixed installation have other banks at
+        # different revisions. Only the requested bank selects the base.
+        signed = {'database': dict(resource_update_api=1, revisions={'police_unified': 'new', 'npc': 'v3'},
+                                   resource_deltas=[asset], url='https://example.com/full')}
+        args = dict(install_root=install, resource='police_unified')
+        with patch('gamesub.update_manager.read_offer', return_value=signed), \
+             patch('gamesub.update_assets.build_opener') as opener:
+            state = data_update('check', 'recognition', self.base, install_root=install)
+            self.assertEqual(state['api'], 1)
+            self.assertEqual(state['activation'], 'player-closed')
+            self.assertFalse((self.base.parent/delta.VERSION_DIR).exists())
+            opener.assert_not_called()
+            self.assertEqual(state['resources']['npc']['mode'], 'full-required')
+            self.assertEqual(state['resources']['npc']['full_url'], 'https://example.com/full')
+            chosen = state['resources']['police_unified']['selection']
+            moved = dict(asset, url='https://example.com/changed.zip')
+            signed['database']['resource_deltas'] = [moved]
+            with self.assertRaisesRegex(ValueError, 'choice changed'):
+                data_update('install', 'recognition', self.base, expected_selection=chosen, **args)
+            opener.assert_not_called()
+            signed['database']['resource_deltas'] = [asset]
+            opener.return_value.open.return_value = io.BytesIO(payload)
+            result = data_update('install', 'recognition', self.base, expected_selection=chosen, **args)
+            self.assertTrue(result['resources']['police_unified']['can_rollback'])
+            after = data_update('check', 'recognition', self.base, **args)['resources']['police_unified']
+            self.assertEqual(after['mode'], 'current')
+            self.assertTrue(after['can_rollback'])
+            result = data_update('rollback', 'recognition', self.base, **args)['resources']['police_unified']
+            self.assertEqual(result['revision'], 'old')
+            self.assertFalse(result['can_rollback'])
+
+    def test_selected_cached_offer_uses_shared_hash_verification(self):
+        self.build()
+        payload = self.package.read_bytes()
+        offer = self.root/'offer.json'
+        offer.write_text('{}')
+        asset = dict(resource='police_unified', base='old', target='new', filename='test.zip',
+                     sha256='0'*64, bytes=len(payload), url='https://example.com/test.zip')
+        signed = {'database': {'revisions': {'police_unified': 'new'}, 'resource_deltas': [asset]}}
+        with patch('gamesub.update_manager.read_offer', return_value=signed), \
+             patch('gamesub.update_assets.build_opener') as opener:
+            opener.return_value.open.return_value = io.BytesIO(payload)
+            original = self.base.read_bytes()
+            with self.assertRaisesRegex(ValueError, 'SHA-256 mismatch'):
+                delta.from_offer(self.base.parent, offer, 'police_unified')
+            self.assertEqual(self.base.read_bytes(), original)
+            asset['sha256'] = hashlib.sha256(payload).hexdigest()
+            opener.return_value.open.return_value = io.BytesIO(payload)
+            self.assertEqual(delta.from_offer(self.base.parent, offer, 'police_unified')['mode'], 'patch')
+
+
+if __name__ == '__main__':
+    unittest.main()

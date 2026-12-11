@@ -1,5 +1,7 @@
 # Install or update a LocalizationPlus subtitle pack
 
+For the host and release contracts, see [data update API v1](DATA_UPDATES.md).
+
 In Veyra, open **Settings → LocalizationPlus** and choose a subtitle language.
 **Check subtitle updates** only checks that language. **Automatic** uses the
 same resolved language as the subtitle worker. Click **Download and install**
@@ -9,7 +11,8 @@ while it updates SQLite files and resumes it afterwards.
 **Check subtitle component updates** checks the shared plugin and any
 recognition library notice on the component update source. When subtitles
 require a newer speech recognition library, update that library first and
-check the selected language again. The first install uses one full SQLite
+check the selected language again. See [recognition library updates](RECOGNITION_UPDATES.md)
+for fingerprint additions and replacements. The first install uses one full SQLite
 file per matching resource. Later translation corrections can use small
 patches; if a patch fails, the updater tries that resource’s full baseline.
 
