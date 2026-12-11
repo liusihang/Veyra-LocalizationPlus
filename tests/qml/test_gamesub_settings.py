@@ -54,6 +54,8 @@ class MockGameSubUpdates(QObject):
         self.active = active
         self.calls = []
         self.result = {}
+        self.recognition = {}
+        self.recognition_pending = False
         self.languages = []
         self.installing = False
 
@@ -61,6 +63,12 @@ class MockGameSubUpdates(QObject):
     def available(self): return self.active
     @Property(bool, constant=True)
     def subtitleAvailable(self): return self.active
+    @Property(bool, constant=True)
+    def recognitionAvailable(self): return self.active
+    @Property(bool, notify=changed)
+    def recognitionPending(self): return self.recognition_pending
+    @Property('QVariantMap', notify=changed)
+    def recognitionResult(self): return self.recognition
     @Property(bool, constant=True)
     def pending(self): return False
     @Property(bool, notify=changed)
@@ -87,6 +95,16 @@ class MockGameSubUpdates(QObject):
     @Slot()
     def installSubtitles(self):
         self.calls.append(('install', self.subtitleLanguage))
+
+    @Slot()
+    def queueRecognition(self):
+        self.calls.append(('queue-recognition',))
+        self.recognition_pending = True
+        self.changed.emit()
+
+    @Slot()
+    def openFullRecognition(self):
+        self.calls.append(('full-recognition',))
 
     @Slot(bool)
     def check(self, manual):
@@ -335,6 +353,10 @@ class SettingsBridge(QObject):
     @Slot()
     def refreshMicrophones(self): pass
 
+    @Slot()
+    def restartApplication(self):
+        self._game_sub_updates.calls.append(('restart',))
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -397,11 +419,16 @@ Window {
     if args.updates_only:
         updates = bridge.gameSubUpdates
         row = sec.findChild(QQuickItem, 'gamesub-subtitle-update-row')
-        subtitle = row.findChild(QQuickItem, 'check-gamesub-subtitle-updates')
+        subtitle = sec.findChild(QQuickItem, 'check-gamesub-subtitle-updates')
         install = row.findChild(QQuickItem, 'install-gamesub-subtitle-updates')
         component = sec.findChild(QQuickItem, 'check-gamesub-component-updates')
         picker = sec.findChild(QQuickItem, 'set-gamesub-language-pack')
-        subtitle.clicked.emit()
+        check('both update checks share a row at normal window width',
+              component.isVisible() and subtitle.isVisible()
+              and component.parentItem() == subtitle.parentItem()
+              and component.y() == subtitle.y() and component.x() + component.width() < subtitle.x())
+        win.grabWindow().save(str(args.out_dir/'gamesub-update-controls.png'))
+        click_item(subtitle)
         check('auto checks the resolved language', updates.calls[-1] == ('subtitles', 'zh-Hans'))
         updates.result = {'status': 'unpublished'}
         updates.languages = [{'id': 'es-419', 'label': 'Español (Latinoamérica)'}]
@@ -420,10 +447,31 @@ Window {
                                                         'police_unified': {'mode': 'incompatible-audio'}}}
         updates.changed.emit()
         settle()
-        check('mixed offer is actionable', install.isVisible() and '语音识别库' in val(row, 'hint'))
+        check('mixed offer is actionable', install.isVisible() and '指纹库' in val(row, 'hint'))
         install.clicked.emit()
         check('installs only selected language', updates.calls[-1] == ('install', 'es-419'))
-        component.clicked.emit()
+        recognition = sec.findChild(QQuickItem, 'gamesub-recognition-update-row')
+        queue = recognition.findChild(QQuickItem, 'queue-gamesub-recognition-updates')
+        restart = recognition.findChild(QQuickItem, 'restart-gamesub-recognition-updates')
+        full = recognition.findChild(QQuickItem, 'download-gamesub-full-recognition')
+        check('no offer has no recognition action', not queue.isVisible() and not restart.isVisible())
+        updates.recognition = {'status': 'ok', 'resources': {
+            'police_unified': {'mode': 'available', 'bytes': 8388608},
+            'npc': {'mode': 'full-required', 'full_url': 'https://example.com/full'},
+        }}
+        updates.changed.emit()
+        settle()
+        check('recognition delta and full-only bank have separate actions',
+              queue.isVisible() and full.isVisible() and '8.0 MiB' in val(recognition, 'hint'))
+        full.clicked.emit()
+        check('full-only bank opens the complete-library page', updates.calls[-1] == ('full-recognition',))
+        queue.clicked.emit()
+        settle()
+        check('queue offers restart without launching it',
+              updates.calls[-1] == ('queue-recognition',) and restart.isVisible() and not queue.isVisible())
+        restart.clicked.emit()
+        check('restart requires a separate user action', updates.calls[-1] == ('restart',))
+        click_item(component)
         check('component action uses separate check', updates.calls[-1] == ('component', True))
         updates.installing = True
         updates.changed.emit()

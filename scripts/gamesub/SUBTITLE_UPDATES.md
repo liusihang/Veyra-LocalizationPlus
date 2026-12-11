@@ -2,16 +2,18 @@
 
 For the host and release contracts, see [data update API v1](DATA_UPDATES.md).
 
-In Veyra, open **Settings → LocalizationPlus** and choose a subtitle language.
-**Check subtitle updates** only checks that language. **Automatic** uses the
-same resolved language as the subtitle worker. Click **Download and install**
-to apply the available resources. LocalizationPlus pauses subtitle recognition
-while it updates SQLite files and resumes it afterwards.
+In **Settings → Game Subtitle Enhancement**, choose a subtitle language.
+**Check subtitle updates** checks translation updates for that language and
+fingerprint library updates for the portable installation. **Automatic** uses
+the same resolved language as the subtitle worker. Click **Download and install**
+in the subtitle row to update translations; recognition pauses during the
+SQLite update and resumes afterwards.
 
-**Check subtitle component updates** checks the shared plugin and any
-recognition library notice on the component update source. When subtitles
-require a newer speech recognition library, update that library first and
-check the selected language again. See [recognition library updates](RECOGNITION_UPDATES.md)
+**Check subtitle component updates** checks the shared plugin. To install matching
+fingerprint deltas, use **Queue fingerprint updates** in the fingerprint row and
+restart from the portable launcher. When subtitles require a newer library,
+install that library first and check the selected language again.
+See [recognition library updates](RECOGNITION_UPDATES.md)
 for fingerprint additions and replacements. The first install uses one full SQLite
 file per matching resource. Later translation corrections can use small
 patches; if a patch fails, the updater tries that resource’s full baseline.

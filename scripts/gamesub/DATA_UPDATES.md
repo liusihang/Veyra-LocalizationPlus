@@ -1,6 +1,6 @@
 # LocalizationPlus 数据更新接口 v1
 
-未来的字幕译文和音频指纹更新共用 `gamesub.data_updates`。它接收**实际启用的识别清单**，并按资源返回版本、下载方案和结果。完整安装仍走原来的紧凑资源准备流程；更新插件程序本身仍使用现有组件更新器。
+字幕译文和音频指纹更新共用 `gamesub.data_updates`。它接收**实际启用的识别清单**，并按资源返回版本、下载方案和结果。完整安装仍走原来的紧凑资源准备流程；更新插件程序本身仍使用现有组件更新器。
 
 ## 调用端
 
@@ -13,6 +13,8 @@ $gs = 'D:\Veyra\GameSub'
 - `check` 只读，可以省略 `--resource` 查询所有适用的库。识别库默认读取 `<install-root>/.updates/offer.json`（组件更新检查缓存的签名公告），也可通过 `--offer` 指定。字幕查询改用 `--kind subtitles --locale zh-Hans`，可用 `--index` 指定已有的字幕发布索引。
 - `install` 使用相同参数。单库安装可传入检查返回的 `--selection`；安装前重新计算，若基线、目标或下载项变更则拒绝应用旧选择。识别库安装必须指定一个资源 ID。对多资源字幕更新，每个资源独立提交。
 - `rollback --kind recognition --resource <id>` 恢复上一个已校验的版本，同时保留其它库及当前的启停和优先级设置。字幕补丁失败时回滚 SQLite 事务，再尝试已发布的同目标完整字幕库；字幕没有面向用户的成功安装后撤回接口。字幕修复可以显式使用 `--force-full`。
+
+新版便携设置页用 `check-online --kind recognition` 刷新签名指纹公告，用 `queue --kind recognition --pick <id> <selection>` 安排用户确认的增量（可重复 `--pick`）。队列只保存已确认的选择，不修改资源。持有安装锁的启动器在播放器打开前调用 `apply-pending`，逐库复核选择、下载并安装；某库失败时继续使用该库原来的版本。此流程要求正在使用便携版根目录中的 `GameSub/resources.json`。
 
 标准输出是一条 JSON，顶层包含 `api: 1`、`kind`、`status`，以及成功查询时的 `resources`（以资源 ID 索引）。`activation` 告诉宿主何时允许应用：字幕是 `worker-paused`，识别库是 `player-closed`。旧播放器字幕入口会调用同一实现，原有设置页无需更换。
 

@@ -191,6 +191,57 @@ class RecognitionUpdateTests(unittest.TestCase):
             opener.return_value.open.return_value = io.BytesIO(payload)
             self.assertEqual(delta.from_offer(self.base.parent, offer, 'police_unified')['mode'], 'patch')
 
+    def test_player_checks_and_queues_then_launcher_installs(self):
+        self.build()
+        payload = self.package.read_bytes()
+        root = self.base.parent
+        (root/'update-version.json').write_text('{"host":"2.3.0","plugin":1}')
+        pending = root/'.updates'/'recognition-pending.json'
+        asset = dict(resource='police_unified', base='old', target='new', filename='test.zip',
+                     sha256=hashlib.sha256(payload).hexdigest(), bytes=len(payload),
+                     url='https://example.com/test.zip')
+        signed = dict(sequence=2, plugins={}, database=dict(
+            resource_update_api=1, revisions={'police_unified': 'new', 'npc': 'different'},
+            resource_deltas=[asset], url='https://example.com/full'))
+        original = self.base.read_bytes()
+        with patch('gamesub.update_manager.read_offer', return_value=signed), \
+             patch('gamesub.update_manager.get', side_effect=lambda _: io.BytesIO(b'{}')), \
+             patch('gamesub.update_assets.build_opener') as download:
+            checked = data_update('check-online', 'recognition', self.base)
+            self.assertEqual(checked['resources']['npc']['mode'], 'full-required')
+            self.assertEqual(checked['resources']['npc']['full_url'], 'https://example.com/full')
+            picks = [('police_unified', checked['resources']['police_unified']['selection'])]
+            self.assertEqual(data_update('queue', 'recognition', self.base, picks=picks)['status'], 'queued')
+            self.assertTrue(pending.is_file())
+            self.assertEqual(self.base.read_bytes(), original)
+            download.assert_not_called()
+            signed['database']['resource_deltas'] = [dict(asset, url='https://example.com/changed.zip')]
+            with self.assertRaisesRegex(ValueError, 'choice changed'):
+                data_update('apply-pending', 'recognition', self.base, launcher_pid=22)
+            self.assertEqual(self.base.read_bytes(), original)
+            self.assertFalse(pending.exists())
+            download.assert_not_called()
+            signed['database']['resource_deltas'] = [asset]
+            data_update('queue', 'recognition', self.base, picks=picks)
+            download.return_value.open.return_value = io.BytesIO(payload)
+            result = data_update('apply-pending', 'recognition', self.base, launcher_pid=22)
+            self.assertEqual(result['resources']['police_unified']['mode'], 'patch')
+            rows = delta.manifest(self.base)[1]['resources']
+            self.assertEqual(rows[0], json.loads(original)['resources'][0])
+            self.assertEqual(rows[1]['revision'], 'new')
+            self.assertFalse(pending.exists())
+
+    def test_launcher_pid_does_not_exempt_a_running_player_or_update_worker(self):
+        with patch.object(delta.os, 'name', 'nt'), patch.object(delta.subprocess, 'check_output') as tasks:
+            tasks.return_value = b'"Veyra.exe","22","Console"\r\n'
+            delta.require_closed(launcher_pid=22)
+            with self.assertRaisesRegex(ValueError, 'Close Veyra'):
+                delta.require_closed()
+            for image in (b'veyra_qml_ui.exe', b'veyra_update_worker.exe'):
+                tasks.return_value = b'"' + image + b'","22","Console"\r\n'
+                with self.assertRaisesRegex(ValueError, 'Close Veyra'):
+                    delta.require_closed(launcher_pid=22)
+
 
 if __name__ == '__main__':
     unittest.main()

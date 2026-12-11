@@ -22,6 +22,9 @@ class UpdateTest(unittest.TestCase):
         body = io.BytesIO()
         with ZipFile(body, 'w') as z:
             z.writestr('GameSub/ui/Hud.qml', 'new HUD')
+            z.writestr('GameSub/ui/fonts/SourceHanSans-VF.ttf.ttc', b'new font')
+            z.writestr('GameSub/ui/fonts/OFL-SourceHanSans.txt', b'font license')
+            z.writestr('GameSub/ui/icons/speaker-military.svg', '<svg/>')
             z.writestr('GameSub/app/gamesub/__init__.py', '# new plugin')
         self.archive = body.getvalue()
         self.plugin = {'abi':1,'revision':2,'asset':'GameSub-plugin-2.2.4-2.zip',
@@ -31,6 +34,12 @@ class UpdateTest(unittest.TestCase):
         self.hud = self.root/'ui/Hud.qml'
         self.hud.parent.mkdir()
         self.hud.write_text('old HUD')
+        self.layout = self.hud.with_name('hud-layout.json')
+        self.layout.write_bytes(b'{"custom":true}')
+        self.font = self.hud.parent/'fonts/SourceHanSans-VF.ttf.ttc'
+        self.font.parent.mkdir()
+        self.font.write_bytes(b'old font')
+        self.icon = self.hud.parent/'icons/speaker-military.svg'
 
     def test_existing_install_without_plugin_marker(self):
         install = self.root / 'install'
@@ -42,6 +51,8 @@ class UpdateTest(unittest.TestCase):
         u.write_json(game_sub / 'update-version.json', {'host': '2.2.4', 'plugin': 5})
         self.assertEqual(u.host(game_sub), '2.2.4')
         self.assertEqual(u.installed(game_sub), 5)
+        u.write_json(game_sub / 'update-version.json', {'host': '2.3.0.1', 'plugin': 1})
+        self.assertEqual(u.host(game_sub), '2.3.0.1')
 
     def test_three_sources_stage_then_restart(self):
         def read(raw, host):
@@ -62,13 +73,21 @@ class UpdateTest(unittest.TestCase):
         with patch.object(u, 'get', side_effect=read_archive), patch.object(u,'read_offer',return_value=self.offer):
             self.assertEqual(u.stage(self.root,self.cache,2)['status'],'staged')
             self.assertEqual(self.hud.read_text(),'old HUD')
+            self.assertEqual(self.font.read_bytes(), b'old font')
+            self.assertFalse(self.icon.exists())
             self.assertEqual(u.apply(self.root,self.cache)['status'],'applied')
         self.assertEqual(self.hud.read_text(),'new HUD')
+        self.assertEqual(self.font.read_bytes(), b'new font')
+        self.assertEqual(self.font.with_name('OFL-SourceHanSans.txt').read_bytes(), b'font license')
+        self.assertEqual(self.icon.read_text(), '<svg/>')
+        self.assertEqual(self.layout.read_bytes(), b'{"custom":true}')
         self.assertEqual((self.root/'resources.json').read_bytes(), self.db_original)
         self.assertEqual(u.installed(self.root),2)
 
-    def test_extraction_refuses_database_and_traversal(self):
-        for name in ('GameSub/resources.json','GameSub/ui/../Hud.qml','GameSub/app/gamesub/update_manager.py'):
+    def test_extraction_refuses_non_component_files_and_traversal(self):
+        for name in ('GameSub/resources.json', 'GameSub/ui/../Hud.qml',
+                     'GameSub/app/gamesub/update_manager.py', 'GameSub/ui/hud-layout.json',
+                     'GameSub/ui/fonts/loader.dll', 'GameSub/ui/icons/../speaker.svg'):
             with self.subTest(name=name):
                 path = self.cache/'invalid.zip'
                 with ZipFile(path, 'w') as bad:
@@ -102,6 +121,9 @@ class UpdateTest(unittest.TestCase):
                 u.apply(self.root,self.cache)
         self.assertEqual(u.installed(self.root),1)
         self.assertEqual(self.hud.read_text(),'old HUD')
+        self.assertEqual(self.font.read_bytes(), b'old font')
+        self.assertFalse(self.icon.exists())
+        self.assertEqual(self.layout.read_bytes(), b'{"custom":true}')
         self.assertFalse((self.cache/'transaction.json').exists())
         self.assertFalse((self.cache/'pending.json').exists())
 

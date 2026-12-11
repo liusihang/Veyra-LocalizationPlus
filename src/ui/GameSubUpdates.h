@@ -33,6 +33,9 @@ class GameSubUpdates final : public QObject {
     Q_PROPERTY(bool subtitleInstalling READ subtitleInstalling NOTIFY changed)
     Q_PROPERTY(QString subtitleLanguage READ subtitleLanguage NOTIFY changed)
     Q_PROPERTY(QVariantMap subtitleResult READ subtitleResult NOTIFY changed)
+    Q_PROPERTY(bool recognitionAvailable READ recognitionAvailable NOTIFY changed)
+    Q_PROPERTY(bool recognitionPending READ recognitionPending NOTIFY changed)
+    Q_PROPERTY(QVariantMap recognitionResult READ recognitionResult NOTIFY changed)
     Q_PROPERTY(QVariantList publishedLanguages READ publishedLanguages NOTIFY changed)
 public:
     explicit GameSubUpdates(GameSubController& controller, QObject* parent = nullptr)
@@ -69,6 +72,18 @@ public:
     bool subtitleInstalling() const { return action_ == QLatin1String("subtitle-install"); }
     QString subtitleLanguage() const { return subtitleLanguage_; }
     QVariantMap subtitleResult() const { return subtitleResult_; }
+    bool recognitionAvailable() const {
+        // Only the managed portable launcher can install with the player stopped.
+        return available() && QCoreApplication::arguments().contains(QStringLiteral("--managed-portable"))
+            && QDir::cleanPath(QDir::fromNativeSeparators(controller_.resourceManifest())).compare(
+                root_.absoluteFilePath(QStringLiteral("resources.json")), Qt::CaseInsensitive) == 0
+            && QFileInfo(root_.filePath(QStringLiteral("app/gamesub/recognition_queue.py"))).isFile();
+    }
+    bool recognitionPending() const {
+        return recognitionAvailable()
+            && QFileInfo(root_.filePath(QStringLiteral(".updates/recognition-pending.json"))).isFile();
+    }
+    QVariantMap recognitionResult() const { return recognitionResult_; }
     QVariantList publishedLanguages() const { return publishedLanguages_; }
     void setSubtitleLanguage(const QString& language) {
         if (subtitleLanguage_ == language) return;
@@ -77,12 +92,41 @@ public:
         emit changed();
     }
     Q_INVOKABLE void checkSubtitles() {
-        if (busy() || !subtitleAvailable() || subtitleLanguage_.isEmpty()) return;
-        action_ = QStringLiteral("subtitle-check");
+        const bool subtitles = subtitleAvailable() && !subtitleLanguage_.isEmpty();
+        if (busy() || (!subtitles && !recognitionAvailable())) return;
         requestLanguage_ = subtitleLanguage_;
-        subtitleResult_ = {{QStringLiteral("status"), QStringLiteral("checking")}};
-        emit changed();
-        startSubtitleProcess(QStringLiteral("check"), 45000);
+        if (subtitles) subtitleResult_ = {{QStringLiteral("status"), QStringLiteral("checking")}};
+        if (recognitionAvailable()) {
+            recognitionResult_ = {{QStringLiteral("status"), QStringLiteral("checking")}};
+            startRecognitionProcess(QStringLiteral("recognition-check"), QStringLiteral("check-online"), {}, 45000);
+        } else {
+            startSubtitleCheck();
+        }
+    }
+    Q_INVOKABLE void queueRecognition() {
+        if (busy() || !recognitionAvailable() || recognitionPending()) return;
+        const auto resources = recognitionResult_.value(QStringLiteral("resources")).toMap();
+        QStringList args;
+        for (auto it = resources.cbegin(); it != resources.cend(); ++it) {
+            const auto item = it.value().toMap();
+            const auto selection = item.value(QStringLiteral("selection")).toString();
+            if (item.value(QStringLiteral("mode")).toString() == QLatin1String("available") && !selection.isEmpty())
+                args << QStringLiteral("--pick") << it.key() << selection;
+        }
+        if (!args.isEmpty())
+            startRecognitionProcess(QStringLiteral("recognition-queue"), QStringLiteral("queue"), args, 15000);
+    }
+    Q_INVOKABLE void openFullRecognition() const {
+        const auto resources = recognitionResult_.value(QStringLiteral("resources")).toMap();
+        for (const auto& value : resources) {
+            const auto item = value.toMap();
+            if (item.value(QStringLiteral("mode")).toString() != QLatin1String("full-required")) continue;
+            const QUrl url(item.value(QStringLiteral("full_url")).toString());
+            if (url.isValid() && url.scheme() == QStringLiteral("https") && url.userInfo().isEmpty()) {
+                QDesktopServices::openUrl(url);
+                return;
+            }
+        }
     }
     Q_INVOKABLE void installSubtitles() {
         if (busy() || !subtitleAvailable() || subtitleLanguage_.isEmpty()) return;
@@ -112,7 +156,7 @@ public:
     }
     Q_INVOKABLE void download() {
         if (!available() || busy() || pending() || !plugin_) return;
-        start(QStringLiteral("stage"), {QString::number(plugin_)}, 120000);
+        start(QStringLiteral("stage"), {QString::number(plugin_)}, 300000);
     }
     Q_INVOKABLE void editSources() {
         if (!available() || busy()) return;
@@ -175,6 +219,21 @@ private:
              QStringLiteral("gamesub.subtitle_updates"), command, root_.absolutePath(),
              requestLanguage_, manifest});
     }
+    void startSubtitleCheck() {
+        action_ = QStringLiteral("subtitle-check");
+        emit changed();
+        startSubtitleProcess(QStringLiteral("check"), 45000);
+    }
+    void startRecognitionProcess(const QString& action, const QString& command, const QStringList& tail, int timeout) {
+        action_ = action;
+        emit changed();
+        deadline_.start(timeout);
+        const QStringList args{QStringLiteral("-B"), QStringLiteral("-I"), QStringLiteral("-m"),
+            QStringLiteral("gamesub.data_updates"), command, QStringLiteral("--kind"), QStringLiteral("recognition"),
+            QStringLiteral("--resources"), root_.absoluteFilePath(QStringLiteral("resources.json")),
+            QStringLiteral("--install-root"), root_.absolutePath()};
+        process_.start(root_.filePath(pythonName), args + tail);
+    }
     void waitForSubtitleWorker() {
         if (requestLanguage_ != subtitleLanguage_ || workerWait_.hasExpired(4000)) {
             finish(false);
@@ -190,7 +249,22 @@ private:
         const auto action = std::exchange(action_, QString{});
         const auto output = QJsonDocument::fromJson(process_.readAllStandardOutput()).object();
         const auto status = output.value(QStringLiteral("status")).toString();
-        if (action == QLatin1String("subtitle-check") || action == QLatin1String("subtitle-install")) {
+        if (action == QLatin1String("recognition-check") || action == QLatin1String("recognition-queue")) {
+            const bool checking = action == QLatin1String("recognition-check");
+            if (valid && !status.isEmpty()) {
+                recognitionResult_ = output.toVariantMap();
+            } else {
+                recognitionResult_ = {{QStringLiteral("status"), QStringLiteral("error")}};
+                qWarning("GameSub %s failed: %s", qPrintable(action),
+                         qPrintable(output.value(QStringLiteral("detail")).toString()));
+            }
+            // A failed recognition-feed request must not prevent checking the language pack.
+            if (checking && subtitleAvailable() && !requestLanguage_.isEmpty()
+                && requestLanguage_ == subtitleLanguage_) {
+                startSubtitleCheck();
+                return;
+            }
+        } else if (action == QLatin1String("subtitle-check") || action == QLatin1String("subtitle-install")) {
             const bool installing = action == QLatin1String("subtitle-install");
             if (valid && output.contains(QStringLiteral("locales")))
                 publishedLanguages_ = output.value(QStringLiteral("locales")).toArray().toVariantList();
@@ -240,6 +314,7 @@ private:
     QString subtitleLanguage_;
     QString requestLanguage_;
     QVariantMap subtitleResult_;
+    QVariantMap recognitionResult_;
     QVariantList publishedLanguages_;
     QElapsedTimer workerWait_;
     qint64 plugin_ = 0;

@@ -1149,6 +1149,20 @@
    "tr": "%1 × %2 · %3 kare yayımlandı · %4 atlandı"
   },
   {
+   "zh": "%1 个指纹库可更新，需下载 %2 MiB。",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "%1 個指紋庫可更新，需下載 %2 MiB。",
+   "en": "%1 fingerprint libraries can be updated. Download: %2 MiB.",
+   "ja": "%1 個の音声指紋ライブラリを更新できます。ダウンロード量: %2 MiB。",
+   "ko": "음원 지문 라이브러리 %1개를 업데이트할 수 있습니다. 다운로드: %2 MiB.",
+   "es": "Hay %1 bibliotecas de huellas de audio para actualizar. Descarga: %2 MiB.",
+   "fr": "%1 bibliothèques d’empreintes audio peuvent être mises à jour. Téléchargement : %2 Mio.",
+   "de": "%1 Audiofingerabdruck-Bibliotheken können aktualisiert werden. Download: %2 MiB.",
+   "pt-BR": "%1 bibliotecas de impressões digitais de áudio podem ser atualizadas. Download: %2 MiB.",
+   "ru": "Доступны обновления для библиотек аудиоотпечатков: %1. Объём загрузки: %2 МиБ.",
+   "tr": "%1 ses parmak izi kitaplığı güncellenebilir. İndirme: %2 MiB."
+  },
+  {
    "zh": "%1 关闭",
    "src": "qml/FullscreenTimingPanel.qml",
    "zh-TW": "%1 關閉",
@@ -24335,7 +24349,7 @@
   },
   {
    "zh": "字幕组件更新检查已停用",
-   "src": "src/ui/GameSubUpdates.h",
+   "src": "qml/SettingsPage.qml",
    "zh-TW": "字幕元件更新檢查已停用",
    "en": "Subtitle component update checks are disabled",
    "ja": "字幕コンポーネントの更新確認は無効です",
@@ -24696,6 +24710,20 @@
    "pt-BR": "Dentro da faixa",
    "ru": "В пределах диапазона",
    "tr": "Aralık içinde"
+  },
+  {
+   "zh": "安排指纹库更新",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "安排指紋庫更新",
+   "en": "Queue fingerprint updates",
+   "ja": "音声指紋の更新を予約",
+   "ko": "음원 지문 업데이트 예약",
+   "es": "Programar actualizaciones de huellas",
+   "fr": "Planifier la mise à jour des empreintes",
+   "de": "Fingerabdruck-Updates vormerken",
+   "pt-BR": "Agendar atualização das impressões",
+   "ru": "Запланировать обновление отпечатков",
+   "tr": "Parmak izi güncellemelerini sıraya al"
   },
   {
    "zh": "安装 Veyra 虚拟扬声器",
@@ -26208,6 +26236,20 @@
    "pt-BR": "Desliga e apaga todas as camadas NR e de beleza, a super-resolução, a geração de quadros, HDR, cor, anti-aliasing, máscaras e estabilizador. Não pode ser desfeito. As configurações de áudio e exibição não mudam.",
    "ru": "Все слои NR и бьюти, суперразрешение, генерация кадров, HDR, цвет, сглаживание, маски и стабилизация будут выключены и сброшены. Отменить нельзя. Настройки звука и экрана не изменятся.",
    "tr": "Tüm NR katmanları, güzelleştirme katmanları, süper çözünürlük, kare oluşturma, HDR, renk, kenar yumuşatma, maske ve sabitleme ayarları kapatılıp temizlenecektir. Bu işlem geri alınamaz. Ses ve ekran ayarları etkilenmez."
+  },
+  {
+   "zh": "将在下次启动时下载并安装指纹库更新。",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "將在下次啟動時下載並安裝指紋庫更新。",
+   "en": "Fingerprint updates will download and install the next time you start Veyra.",
+   "ja": "次回の起動時に音声指紋の更新をダウンロードしてインストールします。",
+   "ko": "다음 실행 시 음원 지문 업데이트를 다운로드하고 설치합니다.",
+   "es": "Las actualizaciones de huellas se descargarán e instalarán en el próximo inicio.",
+   "fr": "Les mises à jour des empreintes seront téléchargées et installées au prochain démarrage.",
+   "de": "Die Fingerabdruck-Updates werden beim nächsten Start heruntergeladen und installiert.",
+   "pt-BR": "As atualizações das impressões serão baixadas e instaladas na próxima inicialização.",
+   "ru": "Обновления аудиоотпечатков будут загружены и установлены при следующем запуске.",
+   "tr": "Parmak izi güncellemeleri bir sonraki başlatmada indirilip kurulacak."
   },
   {
    "zh": "将增强字幕、歌词和 HUD 写入手动录制的 MP4，下次录制时生效",
@@ -35087,6 +35129,34 @@
    "tr": "parmak izi veritabanı"
   },
   {
+   "zh": "指纹库更新",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "指紋庫更新",
+   "en": "Fingerprint library updates",
+   "ja": "音声指紋ライブラリの更新",
+   "ko": "음원 지문 라이브러리 업데이트",
+   "es": "Actualizaciones de huellas de audio",
+   "fr": "Mises à jour des empreintes audio",
+   "de": "Updates für Audiofingerabdrücke",
+   "pt-BR": "Atualizações de impressões digitais de áudio",
+   "ru": "Обновления аудиоотпечатков",
+   "tr": "Ses parmak izi güncellemeleri"
+  },
+  {
+   "zh": "指纹库更新检查或安排失败，请重试。",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "指紋庫更新檢查或安排失敗，請重試。",
+   "en": "Could not check or queue fingerprint updates. Try again.",
+   "ja": "音声指紋の更新の確認または予約に失敗しました。もう一度お試しください。",
+   "ko": "음원 지문 업데이트를 확인하거나 예약하지 못했습니다. 다시 시도하세요.",
+   "es": "No se pudieron comprobar o programar las actualizaciones de huellas. Inténtalo de nuevo.",
+   "fr": "Impossible de vérifier ou de planifier les mises à jour des empreintes. Réessayez.",
+   "de": "Fingerabdruck-Updates konnten nicht geprüft oder vorgemerkt werden. Bitte erneut versuchen.",
+   "pt-BR": "Não foi possível verificar ou agendar as atualizações das impressões. Tente novamente.",
+   "ru": "Не удалось проверить или запланировать обновление аудиоотпечатков. Повторите попытку.",
+   "tr": "Parmak izi güncellemeleri denetlenemedi veya sıraya alınamadı. Tekrar deneyin."
+  },
+  {
    "zh": "指纹索引",
    "src": "src/ui/GameSubController.cpp",
    "zh-TW": "指紋索引",
@@ -42787,6 +42857,20 @@
    "tr": "İndirmeyi görüntüle"
   },
   {
+   "zh": "查看完整库",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "查看完整庫",
+   "en": "View full libraries",
+   "ja": "完全版ライブラリを表示",
+   "ko": "전체 라이브러리 보기",
+   "es": "Ver bibliotecas completas",
+   "fr": "Voir les bibliothèques complètes",
+   "de": "Vollständige Bibliotheken anzeigen",
+   "pt-BR": "Ver bibliotecas completas",
+   "ru": "Открыть полные библиотеки",
+   "tr": "Tam kitaplıkları görüntüle"
+  },
+  {
    "zh": "查看新手引导",
    "src": "qml/HomePage.qml",
    "zh-TW": "查看新手導覽",
@@ -43247,6 +43331,20 @@
    "pt-BR": "Verificar atualizações de legendas",
    "ru": "Проверить обновления субтитров",
    "tr": "Altyazı güncellemelerini denetle"
+  },
+  {
+   "zh": "检查字幕更新时一并检查指纹库。",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "檢查字幕更新時一併檢查指紋庫。",
+   "en": "Checking subtitle updates also checks the fingerprint libraries.",
+   "ja": "字幕の更新を確認すると、音声指紋ライブラリも確認します。",
+   "ko": "자막 업데이트를 확인할 때 음원 지문 라이브러리도 함께 확인합니다.",
+   "es": "Al buscar actualizaciones de subtítulos también se comprueban las bibliotecas de huellas.",
+   "fr": "La recherche de mises à jour des sous-titres vérifie aussi les bibliothèques d’empreintes.",
+   "de": "Beim Prüfen der Untertitel-Updates werden auch die Fingerabdruck-Bibliotheken geprüft.",
+   "pt-BR": "A busca de atualizações de legendas também verifica as bibliotecas de impressões.",
+   "ru": "При проверке обновлений субтитров также проверяются библиотеки аудиоотпечатков.",
+   "tr": "Altyazı güncellemeleri denetlenirken parmak izi kitaplıkları da denetlenir."
   },
   {
    "zh": "检查字幕组件更新",
@@ -46271,6 +46369,20 @@
    "pt-BR": "Sem conteúdo de legendas disponível",
    "ru": "Содержание субтитров отсутствует",
    "tr": "Kullanılabilir altyazı içeriği yok"
+  },
+  {
+   "zh": "没有可用的指纹库更新。",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "沒有可用的指紋庫更新。",
+   "en": "No fingerprint library updates are available.",
+   "ja": "利用できる音声指紋ライブラリの更新はありません。",
+   "ko": "사용 가능한 음원 지문 라이브러리 업데이트가 없습니다.",
+   "es": "No hay actualizaciones de las bibliotecas de huellas disponibles.",
+   "fr": "Aucune mise à jour des bibliothèques d’empreintes n’est disponible.",
+   "de": "Keine Updates für die Fingerabdruck-Bibliotheken verfügbar.",
+   "pt-BR": "Nenhuma atualização das bibliotecas de impressões está disponível.",
+   "ru": "Нет доступных обновлений библиотек аудиоотпечатков.",
+   "tr": "Kullanılabilir parmak izi kitaplığı güncellemesi yok."
   },
   {
    "zh": "没有可用的美乐威运行库（",
@@ -64278,18 +64390,18 @@
    "tr": "Bazı altyazılar güncellenemedi. Tekrar deneyin."
   },
   {
-   "zh": "部分字幕需要配套的语音识别库，请检查字幕组件更新。",
+   "zh": "部分字幕需要先更新指纹库。",
    "src": "qml/SettingsPage.qml",
-   "zh-TW": "部分字幕需要相符的語音辨識庫，請檢查字幕元件更新。",
-   "en": "Some subtitles need a matching speech recognition database. Check for component updates.",
-   "ja": "一部の字幕には対応する音声認識データベースが必要です。コンポーネントの更新を確認してください。",
-   "ko": "일부 자막에는 호환되는 음성 인식 데이터베이스가 필요합니다. 구성 요소 업데이트를 확인하세요.",
-   "es": "Algunos subtítulos necesitan una base de reconocimiento de voz compatible. Busca actualizaciones de componentes.",
-   "fr": "Certains sous-titres nécessitent une base de reconnaissance vocale compatible. Recherchez les mises à jour des composants.",
-   "de": "Einige Untertitel benötigen eine kompatible Spracherkennungsdatenbank. Suchen Sie nach Komponenten-Updates.",
-   "pt-BR": "Algumas legendas precisam de um banco de reconhecimento de voz compatível. Verifique as atualizações dos componentes.",
-   "ru": "Для части субтитров нужна подходящая база распознавания речи. Проверьте обновления компонентов.",
-   "tr": "Bazı altyazılar uyumlu bir konuşma tanıma veritabanı gerektirir. Bileşen güncellemelerini denetleyin."
+   "zh-TW": "部分字幕需要先更新指紋庫。",
+   "en": "Update the fingerprint libraries first to install some subtitles.",
+   "ja": "一部の字幕をインストールするには、先に音声指紋ライブラリを更新してください。",
+   "ko": "일부 자막을 설치하려면 먼저 음원 지문 라이브러리를 업데이트하세요.",
+   "es": "Para instalar algunos subtítulos, primero actualiza las bibliotecas de huellas.",
+   "fr": "Pour installer certains sous-titres, mettez d’abord à jour les bibliothèques d’empreintes.",
+   "de": "Für einige Untertitel müssen zuerst die Fingerabdruck-Bibliotheken aktualisiert werden.",
+   "pt-BR": "Para instalar algumas legendas, primeiro atualize as bibliotecas de impressões.",
+   "ru": "Для установки некоторых субтитров сначала обновите библиотеки аудиоотпечатков.",
+   "tr": "Bazı altyazıları kurmak için önce parmak izi kitaplıklarını güncelleyin."
   },
   {
    "zh": "部分帧提交偏晚被下一帧顶掉或屏幕重复显示上一帧；检查是否开启了同步模式“自动”、全屏独占并降低 GPU 负载。",
@@ -64304,6 +64416,20 @@
    "pt-BR": "Alguns quadros foram enviados tarde e substituídos pelo próximo ou repetiram o anterior; verifique a sincronização em “Automático”, use tela cheia e reduza a carga da GPU.",
    "ru": "Часть кадров подавалась с опозданием и вытеснялась следующим кадром либо вызывала повтор предыдущего; проверьте синхронизацию «Авто», полноэкранный режим и снизьте нагрузку на GPU.",
    "tr": "Bazı kareler geç gönderildiği için sonraki kareyle ezildi veya önceki kare tekrarlandı; eşitleme modunun “Otomatik” olduğunu doğrulayın, tam ekran kullanın ve GPU yükünü azaltın."
+  },
+  {
+   "zh": "部分指纹库没有适用的增量包，请使用完整库。",
+   "src": "qml/SettingsPage.qml",
+   "zh-TW": "部分指紋庫沒有適用的增量包，請使用完整庫。",
+   "en": "Some installed fingerprint libraries have no matching patch. Use the full libraries.",
+   "ja": "一部の音声指紋ライブラリには適合する差分がありません。完全版をご利用ください。",
+   "ko": "일부 음원 지문 라이브러리에 맞는 패치가 없습니다. 전체 라이브러리를 사용하세요.",
+   "es": "Algunas bibliotecas instaladas no tienen un parche compatible. Usa las bibliotecas completas.",
+   "fr": "Certaines bibliothèques installées n’ont pas de correctif compatible. Utilisez les bibliothèques complètes.",
+   "de": "Für einige installierte Bibliotheken gibt es kein passendes Delta. Verwenden Sie die vollständigen Bibliotheken.",
+   "pt-BR": "Algumas bibliotecas instaladas não têm um pacote incremental compatível. Use as bibliotecas completas.",
+   "ru": "Для некоторых установленных библиотек нет подходящего патча. Используйте полные библиотеки.",
+   "tr": "Bazı kurulu kitaplıklar için uygun yama yok. Tam kitaplıkları kullanın."
   },
   {
    "zh": "部分轨道当前封装装不下，未保留（详见队列说明）",

@@ -143,6 +143,22 @@ void prepareGameSub(const fs::path& root) {
                 L"Veyra", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
 }
 
+void applyQueuedRecognition(const fs::path& root) {
+    const auto gamesub = root / L"GameSub";
+    const auto cache = gamesub / L".updates";
+    const auto request = cache / L"recognition-pending.json";
+    if (!plainPath(gamesub, true) || !plainPath(cache, true) || !plainPath(request, false)) return;
+    // The launcher owns the installation lock and has not started the player.
+    const auto result = run(gamesub / L"runtime" / L"python.exe",
+        {L"-B", L"-I", L"-u", L"-m", L"gamesub.data_updates", L"apply-pending",
+         L"--kind", L"recognition", L"--resources", (gamesub / L"resources.json").native(),
+         L"--install-root", gamesub.native(), L"--launcher-pid", std::to_wstring(GetCurrentProcessId())});
+    if (result.failure || result.exitCode != 0)
+        MessageBoxW(nullptr, L"部分指纹库更新未完成。Veyra 将继续打开，可在设置中重新检查。\n"
+                    L"Some recognition library updates did not complete. Veyra will open so you can check again in Settings.",
+                    L"Veyra", MB_OK | MB_ICONWARNING | MB_SETFOREGROUND);
+}
+
 constexpr DWORD kInvalidImage = 0xC000007B;
 constexpr DWORD kInvalidImageNotMz = 0xC000012F;
 constexpr DWORD kDllNotFound = 0xC0000135;
@@ -430,6 +446,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
     auto args = std::move(initialArgs);
     for (;;) {
+        if (std::find(args.begin(), args.end(), L"--portable-update-probe") == args.end())
+            applyQueuedRecognition(root);
         auto playerArgs = args;
         playerArgs.insert(playerArgs.begin(), L"--managed-portable");
         const auto currentProfile = resolveProfile(root, playerArgs);

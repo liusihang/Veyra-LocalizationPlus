@@ -11,9 +11,10 @@ API = 1
 
 
 def data_update(action, kind, resources, *, install_root=None, resource=None, locale=None, index=None,
-                offer=None, expected_selection=None, tier='approved', force_full=False):
+                offer=None, expected_selection=None, tier='approved', force_full=False, picks=None, launcher_pid=None):
     """Check or mutate the chosen data resource through its existing applier."""
-    need(kind in ('subtitles', 'recognition') and action in ('check', 'install', 'rollback'),
+    player_actions = ('check-online', 'queue', 'apply-pending')
+    need(kind in ('subtitles', 'recognition') and action in ('check', 'install', 'rollback', *player_actions),
          'Unknown data update kind or action')
     need(expected_selection is None or (action == 'install' and resource is not None
          and matches(DIGEST, expected_selection)), 'An install selection requires one named resource')
@@ -21,6 +22,19 @@ def data_update(action, kind, resources, *, install_root=None, resource=None, lo
     root = Path(install_root).absolute() if install_root is not None else resources.parent
     activation = 'worker-paused' if kind == 'subtitles' else 'player-closed'
     response = {'api': API, 'kind': kind, 'activation': activation}
+    if action in player_actions:
+        from . import recognition_queue
+
+        need(kind == 'recognition' and not (resource or locale or index or offer or force_full)
+             and tier == 'approved', 'Player actions use the portable recognition catalogue')
+        if action == 'check-online':
+            result = recognition_queue.check_online(root, resources)
+        elif action == 'queue':
+            result = recognition_queue.queue(root, resources, picks or [])
+        else:
+            need(type(launcher_pid) is int and launcher_pid > 0, 'Missing portable launcher PID')
+            result = recognition_queue.apply_pending(root, resources, launcher_pid)
+        return {**response, **result}
     if kind == 'subtitles':
         need(action != 'rollback', 'Subtitle updates recover with a full baseline; rollback is for recognition')
         need(matches(subtitles.SAFE_LOCALE, locale), 'Invalid subtitle language')
@@ -50,7 +64,7 @@ def data_update(action, kind, resources, *, install_root=None, resource=None, lo
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action', choices=('check', 'install', 'rollback'))
+    p.add_argument('action', choices=('check', 'install', 'rollback', 'check-online', 'queue', 'apply-pending'))
     p.add_argument('--kind', required=True, choices=('subtitles', 'recognition'))
     p.add_argument('--resources', type=Path, required=True, help='Active recognition resources.json')
     p.add_argument('--install-root', type=Path, help='GameSub root for language packs and the cached signed offer')
@@ -61,11 +75,15 @@ def main(argv=None):
     p.add_argument('--selection', help='Selection from check; refuse a changed choice')
     p.add_argument('--tier', choices=subtitles.TIERS, default='approved')
     p.add_argument('--force-full', action='store_true', help='Repair a subtitle pack from its complete baseline')
+    p.add_argument('--pick', nargs=2, action='append', metavar=('RESOURCE', 'SELECTION'),
+                   help='Queue one confirmed direct recognition delta; repeat to queue more than one')
+    p.add_argument('--launcher-pid', type=int, help='Apply queued updates before this portable launcher starts the player')
     args = p.parse_args(argv)
     try:
         result = data_update(args.action, args.kind, args.resources, install_root=args.install_root,
                              resource=args.resource, locale=args.locale, index=args.index, offer=args.offer,
-                             expected_selection=args.selection, tier=args.tier, force_full=args.force_full)
+                             expected_selection=args.selection, tier=args.tier, force_full=args.force_full,
+                             picks=args.pick, launcher_pid=args.launcher_pid)
     except (*recognition.ERRORS, EOFError) as exc:
         result = dict(api=API, kind=args.kind, status='error', detail=str(exc)[:350])
     print(json.dumps(result), flush=True)

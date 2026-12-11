@@ -339,10 +339,12 @@ def switch(path, raw, desired):
         os.replace(out, path)
 
 
-def require_closed():
+def require_closed(*, launcher_pid=None):
     if os.name == 'nt':
         tasks = subprocess.check_output(['tasklist.exe', '/FO', 'CSV', '/NH'], timeout=15)
-        need(not re.search(rb'"(?:Veyra|veyra_qml_ui|veyra_update_worker)\.exe"', tasks, re.I),
+        players = re.findall(rb'^"(Veyra|veyra_qml_ui|veyra_update_worker)\.exe"(?:,"([0-9]+)")?',
+                             tasks, re.I | re.M)
+        need(not any(name.lower() != b'veyra' or not pid or int(pid) != launcher_pid for name, pid in players),
              'Close Veyra and its update worker before changing recognition resources')
 
 
@@ -354,10 +356,11 @@ def check_prepared(root):
              'Launch Veyra once to finish preparing the existing library, then close it and retry')
 
 
-def change(root, package_path=None, *, resource=None, rollback=False, expected_sha=None, resources_path=None):
+def change(root, package_path=None, *, resource=None, rollback=False, expected_sha=None, resources_path=None,
+           launcher_pid=None):
     """Publish only the chosen row, with the previous complete library retained."""
     root = prep.plain(Path(root).absolute(), directory=True)
-    require_closed()
+    require_closed(launcher_pid=launcher_pid)
     check_prepared(root)
     path = Path(resources_path).absolute() if resources_path is not None else root/prep.RESOURCE_MANIFEST
     need(path.parent == root, 'The active recognition manifest must belong to its resource root')
@@ -467,9 +470,9 @@ def recognition_plan(resources_path, database, resource=None):
     return results, selected_assets
 
 
-def from_offer(root, offer_path, resource, *, resources_path=None, expected_selection=None):
+def from_offer(root, offer_path, resource, *, resources_path=None, expected_selection=None, launcher_pid=None):
     """Install one exact-base delta from the signed component announcement."""
-    require_closed()
+    require_closed(launcher_pid=launcher_pid)
     need(valid_name(SAFE_ID, resource), 'Select a recognition resource from the offer')
     path = Path(resources_path).absolute() if resources_path is not None else root/prep.RESOURCE_MANIFEST
     database = read_recognition_offer(offer_path)
@@ -487,7 +490,7 @@ def from_offer(root, offer_path, resource, *, resources_path=None, expected_sele
             plan = load_plan(package)
         need((plan['resource'], plan['base'], plan['target']) == (resource, asset['base'], asset['target']),
              'Recognition update does not match the signed offer')
-        return change(root, package_path, resources_path=path, resource=resource)
+        return change(root, package_path, resources_path=path, resource=resource, launcher_pid=launcher_pid)
 
 
 def arguments(parser):

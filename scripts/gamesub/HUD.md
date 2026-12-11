@@ -33,7 +33,16 @@
 坐标以实际视频矩形左上角为原点，分别用视频宽、高的比例表示；大小以 1920×1080 的基准 HUD 为参照，
 按实际视频等比缩放，不另乘系统 DPI。配置只包含位置和大小，其它 GameSub 设置继续从 Veyra 读取。
 独立显示包需要宿主通过 `hudState.customLayout` 传入配置；旧宿主仍使用原布局。
-离线编辑器和预览图随完整运行包或独立显示 ZIP 提供；播放器内的组件更新仍只分发 HUD 运行代码。
+离线编辑器和预览图随完整运行包或独立显示 ZIP 提供；播放器内的组件更新包含同一套 HUD 运行代码、字体、图标和许可说明。
+
+在「设置 → 游戏字幕增强」点「检查字幕组件更新」。组件包下载后在下次启动安装，保留 `hud-layout.json`。旁边的「检查字幕更新」只处理当前语言的字幕译文。
+
+下一版发布时，完整包暂存的 `--update-host` 与组件公告的 `--target` 必须使用同一个发行版本。组件包只面向已包含新版资源接收规则的播放器：
+
+```powershell
+python scripts/gamesub/build_update_feed.py --target $releaseVersion . `
+  --output $output --key $signingKey --sequence $sequence --plugin $revision
+```
 
 ## HUD 接口 1
 
