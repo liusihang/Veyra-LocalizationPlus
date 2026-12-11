@@ -10,11 +10,20 @@
   directory of [Roboto v3.008](https://github.com/googlefonts/roboto-3-classic/releases/tag/v3.008).
   See `OFL-RobotoCondensed.txt`
   (from the [Google Fonts distribution](https://github.com/google/fonts/blob/69d0549e8fc7ad72e1531734c81237be401ec4fd/ofl/robotocondensed/OFL.txt)).
-- `SUIT-Regular.ttf`, `SUIT-Medium.ttf` and `SUIT-Bold.ttf`: unmodified static
-  Regular (400), Medium (500) and Bold (700) from `fonts/static/ttf/` of
-  [SUIT 2.0.5](https://github.com/sun-typeface/SUIT) (npm `@sun-typeface/suit@2.0.5`).
-  Used only when the HUD or subtitle text is Korean. See `OFL-SUIT.txt`.
 
-All fonts use the SIL Open Font License 1.1. Keep the license files with the
+- `SpoqaHanSansNeo-Regular.ttf`, `SpoqaHanSansNeo-Medium.ttf` and
+  `SpoqaHanSansNeo-Bold.ttf`: the original font files in the Korean v1.1 HUD
+  patch. See the bundled `OFL-SpoqaHanSansNeo.txt`.
+
+- `SUIT-Regular.ttf`, `SUIT-Medium.ttf` and `SUIT-Bold.ttf`: SUIT 2.0.5
+  from the Korean HUD redesign (PR #4), used for Korean HUD and subtitle text.
+  See `OFL-SUIT.txt`.
+
+These fonts use the SIL Open Font License 1.1. Keep the license files with the
 fonts in the independent `GameSub/ui` package. The player does not install them
 as system fonts.
+
+- `NotoSansArabic.ttf`: unchanged Noto Sans Arabic variable font from
+  [google/fonts at 8b0a1d0](https://github.com/google/fonts/tree/8b0a1d0f5983c89bc2b93f1b5fb55f9e252744b5/ofl/notosansarabic).
+  See `OFL-NotoSansArabic.txt`. Used for Arabic and Persian mixed-script text;
+  Qt still supplies fallback glyphs for other scripts.

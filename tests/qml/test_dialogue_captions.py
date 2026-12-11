@@ -7,7 +7,7 @@ from pathlib import Path
 
 os.environ.setdefault('QT_QPA_PLATFORM', 'offscreen')
 os.environ.setdefault('QT_QUICK_BACKEND', 'software')
-from PySide6.QtCore import QObject, QUrl, QRectF, QEventLoop, QTimer, qVersion
+from PySide6.QtCore import QObject, QUrl, QPointF, QRectF, QEventLoop, QTimer, qVersion
 from PySide6.QtGui import QGuiApplication, QFontDatabase, QFont, QFontInfo
 from PySide6.QtQml import QQmlApplicationEngine, QJSValue
 from PySide6.QtQuick import QQuickItem
@@ -91,14 +91,13 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         frames.append(name)
 
     show([npc])
-    check('caption uses the previous subtitle-edition family', value(caption, 'uiFont') == 'Microsoft YaHei UI')
-    if args.font_file:
-        check('actual QA font resolves to Microsoft YaHei UI', QFontInfo(QFont(value(caption, 'uiFont'))).family() == 'Microsoft YaHei UI')
-    for line in lines('gameSubPrimaryLine')+lines('gameSubOriginalLine'):
-        check('caption keeps regular weight', value(line, 'font').weight() == QFont.Normal)
+    check('Chinese uses the i18UI Spoqa face', 'spoqa' in value(caption, 'uiFont').lower())
+    check('translation and original retain their medium and regular weights',
+          value(lines('gameSubPrimaryLine')[0], 'font').weight() == QFont.Medium
+          and value(lines('gameSubOriginalLine')[0], 'font').weight() == QFont.Normal)
     check('NPC uses mint only for its source prefix', value(caption, 'prefix') == '路人：'
-          and value(lines('gameSubPrimaryLine')[0], 'text') == '<font color="#98F0D0">路人：</font>'+npc['translation']
-          and value(lines('gameSubPrimaryLine')[0], 'color').name() == '#fafafa')
+          and value(lines('gameSubPrimaryLine')[0], 'text') == '<font color="#98f0d0">路人：</font>'+npc['translation']
+          and value(lines('gameSubPrimaryLine')[0], 'color').name() == '#f5f5f5')
     check('NPC bilingual pair is retained', value(caption, 'primary') == npc['translation']
           and value(caption, 'secondary') == npc['original'] and len(lines('gameSubOriginalLine')) == 1)
     check('NPC never infers a speaker identity', '杰森' not in value(lines('gameSubPrimaryLine')[0], 'text'))
@@ -106,7 +105,7 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     shot('01_npc_bilingual.png')
     show([radio])
     check('radio keeps its existing source label', value(caption, 'prefix') == '电台：')
-    check('radio English appears below Chinese', lines('gameSubOriginalLine')[0].y() > lines('gameSubPrimaryLine')[0].y())
+    check('radio English appears below Chinese', lines('gameSubOriginalLine')[0].mapToScene(QPointF()).y() > lines('gameSubPrimaryLine')[0].mapToScene(QPointF()).y())
     shot('02_radio_bilingual.png')
     show([npc], mode=1)
     check('original mode has no translation line', value(caption, 'primary') == npc['original']

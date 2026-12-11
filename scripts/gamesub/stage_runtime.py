@@ -205,7 +205,7 @@ def main():
     p.add_argument('--opus-license', type=Path,
                    help='License from the exact Opus source used for --opus-dll')
     p.add_argument('--resources', type=Path,
-                   help='Stage the source manifest as flat police/music/npc/radio resource directories')
+                   help='Stage recognition data and any bundled subtitles from a source manifest')
     p.add_argument('--compact-resources', action='store_true',
                    help='Distribute one index and prepare byte-exact resources on first launch')
     p.add_argument('--unified-police', type=Path, help='Replace legacy police with the restored unified resource manifest')

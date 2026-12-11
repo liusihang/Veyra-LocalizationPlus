@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/radio-subtitles.yml'
       - 'scripts/gamesub/**'
+      - 'qml/Veyra/overlay/*.qml'
+      - 'scripts/i18n/extract.py'
       - 'src/ui/GameSub*'
       - 'src/ui/QmlPlayerBridge.cpp'
       - 'src/ui/bridge/Preferences.cpp'
@@ -13,6 +15,8 @@ on:
     paths:
       - '.github/workflows/radio-subtitles.yml'
       - 'scripts/gamesub/**'
+      - 'qml/Veyra/overlay/*.qml'
+      - 'scripts/i18n/extract.py'
       - 'src/ui/GameSub*'
       - 'src/ui/QmlPlayerBridge.cpp'
       - 'src/ui/bridge/Preferences.cpp'

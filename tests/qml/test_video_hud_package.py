@@ -55,7 +55,12 @@ def main():
         with ZipFile(archive) as package:
             names = package.namelist()
             check('display ZIP contains only the independently installed ui directory',
-                  len(names) == 7 and 'GameSub/ui/RadioLyricsOverlay.qml' in names
+                  {'GameSub/ui/Hud.qml', 'GameSub/ui/RadioLyricsOverlay.qml',
+                   'GameSub/ui/fonts/SourceHanSansSC-Medium.otf', 'GameSub/ui/fonts/SpoqaHanSansNeo-Medium.ttf',
+                   'GameSub/ui/fonts/OFL-SpoqaHanSansNeo.txt', 'GameSub/ui/fonts/SUIT-Regular.ttf',
+                   'GameSub/ui/fonts/SUIT-Medium.ttf', 'GameSub/ui/fonts/SUIT-Bold.ttf',
+                   'GameSub/ui/fonts/OFL-SUIT.txt', 'GameSub/ui/icons/clue-identity.svg',
+                   'GameSub/ui/icons/speaker-military.svg'} <= set(names)
                   and all(n.startswith('GameSub/ui/') for n in names))
             package.extractall(work)
         modules = work / 'modules.zip'

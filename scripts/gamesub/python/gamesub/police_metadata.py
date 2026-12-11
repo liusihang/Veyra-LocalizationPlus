@@ -12,7 +12,7 @@ from pathlib import Path
 import sqlite3
 
 from .police_clothing import clothing_update, merge_clothing
-from .police_support import support_update
+from .police_support import support_update, unit_identity
 from .police_semantics import normalize_reviewed_effects
 from .police_ui_metadata import annotation_is_accepted, common_effects, apply_reviewed_effects, project_display_location, merge_single_person
 
@@ -483,7 +483,7 @@ class PoliceState:
                 item = dict(delta['deployment'], updatedAt=stamp, assetId=report.get('asset_id',''))
                 old = self.status.get('deployments', [])
                 if item.get('stage') != 'reported':
-                    self.status['deployments'] = [i for i in old if i['unit'] != item['unit']] + [item]
+                    self.status['deployments'] = [i for i in old if unit_identity(i) != unit_identity(item)] + [item]
         self._refresh_wanted_style(stamp)
         self._refresh_action(stamp)
         # Keep the complete recognized information, even where no HUD fact is defined.
@@ -606,6 +606,9 @@ class PoliceState:
                 result[key] = [person for person in result[key] if person.get('subjectId') != 'suspect_c']
         if result.get('appearance',{}).get('subjectId') == 'suspect_c':
             result.pop('appearance')
+        for group in ('deployments', 'deploymentPlans'):
+            for report in result.get(group, []):
+                report['unitId'] = unit_identity(report)
         movement = result.get('mobility',{})
         if movement.get('mode') in ('swimming','parachute','airborne'):
             # The approved HUD has a movement bucket and vehicle buckets.

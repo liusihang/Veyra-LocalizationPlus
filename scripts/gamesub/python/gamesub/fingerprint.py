@@ -131,10 +131,14 @@ class Library:
     def cues(self, audio_id):
         subtitles = getattr(self, 'subtitle_db', None)
         if subtitles is not None:
-            return subtitles.execute('SELECT a,b,src,zh,speaker FROM subtitle_cue WHERE audio_id=? ORDER BY a',
+            rows = subtitles.execute('SELECT a,b,src,zh,speaker FROM subtitle_cue WHERE audio_id=? ORDER BY a',
                                      (audio_id,)).fetchall()
-        return self.db.execute('SELECT a,b,src,zh,speaker FROM cue WHERE n=? ORDER BY a',
-                               (self.by_id[audio_id],)).fetchall()
+        else:
+            rows = self.db.execute('SELECT a,b,src,zh,speaker FROM cue WHERE n=? ORDER BY a',
+                                   (self.by_id[audio_id],)).fetchall()
+        if getattr(self, 'subtitle_source_only', False):
+            return [(a, b, src, '', speaker) for a, b, src, _zh, speaker in rows]
+        return rows
 
     def close(self):
         if getattr(self, 'police_metadata', None) is not None:

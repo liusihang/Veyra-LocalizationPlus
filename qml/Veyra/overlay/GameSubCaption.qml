@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
+// HUD layout and artwork by Jeonlegend97, from the Korean v1.1 patch assembled by SongGrylls.
+// LocalizationPlus adapts the display inputs, translation and placement for current Veyra.
 // A data-driven Qt Quick subtitle block. No recognition, polling or video reads.
-// Keep the inline CaptionText unbound so RadioLyricsOverlay can instantiate it.
 import QtQuick
+import "HudLanguage.js" as HudLanguage
 
 Item {
     id: root
     objectName: "gameSubCaption"
+    property string locale: "zh-Hans"
+    property string labelLocale: ""
+    readonly property bool rtl: HudLanguage.isRtl(locale)
     property var caption: null // {visible, original, translation, source}
     property bool channelVisible: true
     property int displayMode: 0 // translation first / original / bilingual
@@ -18,17 +23,38 @@ Item {
     property real bottomInset: 0
     property var layoutData: null // authoritative C++ projection, when supplied
     property rect topObstacle: Qt.rect(0, 0, 0, 0)
-    // Match the font selected for the previous Windows subtitle edition.
-    property string uiFont: "Microsoft YaHei UI"
-    // Korean subtitles use bundled SUIT Medium (OFL, fonts/OFL-SUIT.txt) narrowed to
-    // 93% with +2% tracking; other languages keep the face above unchanged.
+    // Handoff §12 (GTA6 subtitle look): Spoqa Han Sans Neo Medium bundled in fonts/
+    // (OFL), never the user's system copy. Falls back to the previous face on failure.
+    FontLoader { id: arabicFont; source: "fonts/NotoSansArabic.ttf" }
+    FontLoader { id: spoqaMedium; source: "fonts/SpoqaHanSansNeo-Medium.ttf" }
+    FontLoader { id: spoqaRegular; source: "fonts/SpoqaHanSansNeo-Regular.ttf" }
     FontLoader { id: suitMedium; source: "fonts/SUIT-Medium.ttf" }
-    readonly property bool koreanText: /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/.test(primary + secondary)
-    readonly property bool suitFace: koreanText && suitMedium.status === FontLoader.Ready
-    readonly property string faceFamily: suitFace ? suitMedium.name : uiFont
-    readonly property int faceWeight: suitFace ? Font.Medium : Font.Normal
-    readonly property real stretch: suitFace ? 0.93 : 1
-    readonly property real tracking: suitFace ? 0.02 : 0
+    FontLoader { id: suitRegular; source: "fonts/SUIT-Regular.ttf" }
+    readonly property bool koreanPrimary: !rtl && HudLanguage.hasHangul(primary) && suitMedium.status === FontLoader.Ready
+    readonly property bool koreanSecondary: !rtl && HudLanguage.hasHangul(secondary) && suitRegular.status === FontLoader.Ready
+    property string uiFont: rtl ? HudLanguage.captionFamily(locale, arabicFont.name)
+        : koreanPrimary ? suitMedium.name
+        : spoqaMedium.status === FontLoader.Ready ? spoqaMedium.name : "Malgun Gothic"
+    readonly property string uiFontRegular: koreanSecondary ? suitRegular.name : spoqaRegular.status === FontLoader.Ready ? spoqaRegular.name : uiFont
+    readonly property int mediumWeight: koreanPrimary || spoqaMedium.status === FontLoader.Ready ? Font.Medium : Font.Bold
+    // Width 93% (applied as a horizontal scale; line width is divided by it so
+    // wrapping still fits the band), tracking +2%, body #F5F5F5, black outline.
+    readonly property real stretch: rtl ? 1 : 0.93
+    readonly property real tracking: rtl ? 0 : 0.02
+    // Shadow #000 @0.60 blur 3: the UI is drawn by the software scenegraph, where
+    // MultiEffect does not run, so it is built from offset black copies
+    // (inner ring r1.5 + outer ring r3 ≈ gaussian falloff). [dx, dy, opacity]
+    readonly property var shadowTaps: {
+        const taps = []
+        for (let i = 0; i < 8; ++i) {
+            const a = i*Math.PI/4
+            taps.push([1.5*Math.cos(a), 1.5*Math.sin(a), 0.27])
+            taps.push([3*Math.cos(a+Math.PI/8), 3*Math.sin(a+Math.PI/8), 0.08])
+        }
+        return taps
+    }
+    // Speaker/prefix ink: NPC #98F0D0 (GTA6 resident), radio/podcast #F38DBD.
+    readonly property color prefixInk: caption && caption.source === "npc" ? "#98F0D0" : "#F38DBD"
     focus: false
     activeFocusOnTab: false
     enabled: false
@@ -71,9 +97,14 @@ Item {
     readonly property string translation: caption ? String(caption.translation || "") : ""
     readonly property string primary: displayMode === 1 ? original : translation.trim() ? translation : original
     readonly property string secondary: displayMode === 2 && translation.trim() && original.trim() && original !== translation ? original : ""
-    readonly property string prefix: caption && caption.source === "radio" ? "电台："
-        : caption && caption.source === "podcast" ? "播客："
-        : caption && caption.source === "npc" ? "路人：" : ""
+    readonly property string standaloneLabel: labelLocale && caption
+        ? HudLanguage.text(labelLocale, String(caption.source || "")) : ""
+    readonly property string prefix: standaloneLabel
+        ? standaloneLabel + (HudLanguage.base(labelLocale) === "zh" ? "：" : ": ")
+        : caption && caption.source === "radio" ? qsTr("电台：")
+        : caption && caption.source === "podcast" ? qsTr("播客：")
+        : caption && caption.source === "npc" ? qsTr("路人：") : ""
+    readonly property string isolatedPrimary: rtl ? "\u2068" + primary + "\u2069" : primary
     readonly property rect baseBand: {
         if (placement) {
             return Qt.rect(videoRect.x + placement.x*videoRect.width, videoRect.y + placement.y*videoRect.height,
@@ -110,7 +141,7 @@ Item {
     readonly property real fontPx: {
         if (placement) return Math.max(1, Math.round(27*customScale))
         const desired = layoutData != null ? Number(layoutData.fontPx || 0)
-            : [24,27,32][Math.max(0,Math.min(2,sizePreset))] * Math.min(videoRect.width/1920,videoRect.height/1080)
+            : [26,30,34][Math.max(0,Math.min(2,sizePreset))] * Math.min(videoRect.width/1920,videoRect.height/1080)
         const fit = (band.height-6-(showSecondary ? 3 : 0))/((primaryLines+(showSecondary ? .8 : 0))*lineRatio)
         return Math.max(12,Math.min(desired,fit))
     }
@@ -127,43 +158,102 @@ Item {
         width: root.band.width; height: root.band.height
         visible: root.captionVisible
         clip: true
+        // Handoff §12: outline #000 + shadow #000 @0.60 blur 3, width 93%, tracking +2%.
         Column {
             objectName: "gameSubTextBlock"
             width: parent.width
-            y: root.placement ? 4*root.customScale
-                : root.position === "top" ? 2 : Math.max(0,parent.height-height-2)
-            spacing: 3*root.customScale
-            CaptionText {
-                objectName: "gameSubPrimaryLine"
-                // Lay out at width/stretch, then compress back to the band (Korean only).
-                width: parent.width/root.stretch
-                x: (parent.width-width)/2
-                transform: Scale { origin.x: (root.band.width/root.stretch)/2; xScale: root.stretch }
-                textFormat: Text.StyledText
-                // Speaker ink: NPC mint #98F0D0 (v1.1 v2), radio/podcast pink #F38DBD.
-                text: (root.prefix ? '<font color="'+(root.caption && root.caption.source === "npc" ? '#98F0D0' : '#F38DBD')+'">'+root.escaped(root.prefix)+'</font>' : '') + root.escaped(root.primary)
-                // Keep the colored source label on the foreground only.
-                outlineText: root.escaped(root.prefix + root.primary)
-                color: "#FAFAFA"
-                font.family: root.faceFamily; font.pixelSize: root.fontPx
-                font.weight: root.faceWeight
-                font.letterSpacing: root.fontPx*root.tracking
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap; maximumLineCount: root.primaryLines; elide: Text.ElideRight
+            y: root.placement ? 4*root.customScale : root.position === "top" ? 2 : Math.max(0,parent.height-height-2)
+            spacing: 2*root.customScale
+            Item {
+                width: parent.width
+                height: root.rtl ? Math.ceil(Math.max(primaryLine.contentHeight,
+                    primaryLine.baselineOffset + Math.max(0, primaryLine.lineCount-1)*primaryLine.lineHeight
+                    + primaryLine.font.pixelSize*.38) - primaryLine.rtlLeading)
+                    : primaryLine.height
+                Item {
+                    id: primaryScaled
+                    // Lay the line out at width/0.93, then compress it back to the band.
+                    width: parent.width/root.stretch
+                    height: parent.height
+                    x: (parent.width-width)/2
+                    transform: Scale { origin.x: primaryScaled.width/2; xScale: root.stretch }
+                    Repeater {
+                        model: root.shadowTaps
+                        delegate: Text {
+                            required property var modelData
+                            x: modelData[0]/root.stretch; y: primaryLine.y + modelData[1]; opacity: modelData[2]
+                            width: primaryLine.width
+                            text: primaryLine.plainText
+                            textFormat: Text.PlainText
+                            color: "#000000"
+                            font: primaryLine.font
+                            horizontalAlignment: primaryLine.horizontalAlignment
+                            lineHeightMode: primaryLine.lineHeightMode; lineHeight: primaryLine.lineHeight
+                            wrapMode: primaryLine.wrapMode; maximumLineCount: primaryLine.maximumLineCount; elide: primaryLine.elide
+                        }
+                    }
+                    Text {
+                        id: primaryLine
+                        objectName: "gameSubPrimaryLine"
+                        // Reserve the drawn baselines, not the extra leading of an RTL fallback face.
+                        readonly property real rtlLeading: root.rtl ? Math.max(0, baselineOffset - font.pixelSize) : 0
+                        readonly property string plainText: root.prefix + root.isolatedPrimary
+                        y: -rtlLeading
+                        width: parent.width
+                        textFormat: root.rtl ? Text.PlainText : Text.StyledText
+                        // Prefix and line share size/weight; only "prefix:" is tinted.
+                        text: root.rtl ? plainText : (root.prefix ? '<font color="'+root.prefixInk+'">'+root.escaped(root.prefix)+'</font>' : '') + root.escaped(root.primary)
+                        color: "#F5F5F5"
+                        font.family: root.uiFont; font.pixelSize: root.fontPx
+                        font.weight: root.rtl ? Font.Normal : root.mediumWeight
+                        font.letterSpacing: root.fontPx*root.tracking
+                        style: Text.Outline; styleColor: "#000000"
+                        horizontalAlignment: Text.AlignHCenter
+                        lineHeightMode: root.rtl ? Text.FixedHeight : Text.ProportionalHeight
+                        lineHeight: root.rtl ? root.fontPx * 1.45 : 1
+                        wrapMode: Text.Wrap; maximumLineCount: root.primaryLines; elide: Text.ElideRight
+                    }
+                }
             }
-            CaptionText {
-                objectName: "gameSubOriginalLine"
-                width: parent.width/root.stretch
-                x: (parent.width-width)/2
-                transform: Scale { origin.x: (root.band.width/root.stretch)/2; xScale: root.stretch }
+            Item {
+                width: parent.width
+                height: originalLine.height
                 visible: root.showSecondary
-                text: root.secondary
-                textFormat: Text.PlainText
-                color: "#E5E5E5"
-                font.family: root.uiFont; font.pixelSize: root.fontPx*.80
-                font.weight: Font.Normal
-                horizontalAlignment: Text.AlignHCenter
-                wrapMode: Text.Wrap; maximumLineCount: 1; elide: Text.ElideRight
+                Item {
+                    id: originalScaled
+                    width: parent.width/root.stretch
+                    height: parent.height
+                    x: (parent.width-width)/2
+                    transform: Scale { origin.x: originalScaled.width/2; xScale: root.stretch }
+                    Repeater {
+                        model: root.shadowTaps
+                        delegate: Text {
+                            required property var modelData
+                            x: modelData[0]/root.stretch; y: modelData[1]; opacity: modelData[2]
+                            width: originalLine.width
+                            text: originalLine.text
+                            textFormat: Text.PlainText
+                            color: "#000000"
+                            font: originalLine.font
+                            horizontalAlignment: originalLine.horizontalAlignment
+                            wrapMode: originalLine.wrapMode; maximumLineCount: 1; elide: originalLine.elide
+                        }
+                    }
+                    Text {
+                        id: originalLine
+                        objectName: "gameSubOriginalLine"
+                        width: parent.width
+                        text: root.secondary
+                        textFormat: Text.PlainText
+                        color: "#FFFFFF"
+                        font.family: root.rtl ? Qt.application.font.family : root.uiFontRegular; font.pixelSize: root.fontPx*.80
+                        font.weight: Font.Normal
+                        font.letterSpacing: root.fontPx*.80*root.tracking
+                        style: Text.Outline; styleColor: "#000000"
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap; maximumLineCount: 1; elide: Text.ElideRight
+                    }
+                }
             }
         }
     }

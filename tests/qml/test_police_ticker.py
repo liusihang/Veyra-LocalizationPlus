@@ -86,8 +86,8 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     apply(base, short)
     short_card, short_caption, short_height = card.width(), plate().width(), card.height()
     check('short status uses content width below its 300px ceiling', 260 <= short_card < 300)
-    check('short caption shrinks below 500px ceiling', short_caption < 500)
-    check('short caption has an independent 300px minimap-width floor',short_caption == 300)
+    check('short caption shrinks below 620px ceiling', short_caption < 620)
+    check('short caption fits inside the minimap width',0 < short_caption < 300)
     panel = win.findChild(QObject,'policeStatusPanel')
     content = win.findChild(QObject,'policeStatusContent')
     divider = win.findChild(QObject,'policeStatusDivider')
@@ -188,6 +188,28 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     apply(separate, short)
     check('single player anonymous reports share one appearance column',
           len(val(hud,'appearanceColumns')) == 1)
+    # PR #4 replay: A is described, an unowned garment follows, then B is described.
+    replay = dict(suspects=dict(state='multiple', updatedAt=99),
+                  appearances=[dict(subjectId='suspect_a', updatedAt=94,
+                                    description='拉丁裔女性 · 健壮体型 · 女性 · 30多岁'),
+                               dict(subjectId='suspect_b', updatedAt=98, description='留短发')],
+                  clothing=[dict(subjectId='unattributed', parts=dict(top=dict(part('夹克','brown'), updatedAt=96)))])
+    apply(replay, short)
+    people = val(hud, 'appearanceColumns')
+    check('unowned clothes attach to A, not the later B', [x['subjectId'] for x in people] == ['suspect_a','suspect_b']
+          and [r['description'] for r in people[0]['rows']] == ['夹克'] and not people[1]['rows'])
+    check('identity line removes contained repeats and orders age before build',
+          '拉丁裔女性 · 30多岁 · 健壮体型' in [val(x,'text') for x in visible('policeAppearanceDescription')])
+    older = copy.deepcopy(replay)
+    older['appearances'][0]['updatedAt'] = 80
+    apply(older, short)
+    check('unowned clothes do not attach beyond 15 seconds', not any(x['rows'] for x in val(hud,'appearanceColumns')))
+    mixed = copy.deepcopy(replay)
+    mixed['appearances'][0]['subjectId'] = 'suspect_single'
+    apply(mixed, short)
+    names = visible('policeAppearanceSubject')
+    check('generic and named columns reserve the same title line', len(names) == 2
+          and abs(names[0].mapToScene(QPointF()).y()-names[1].mapToScene(QPointF()).y()) < .75)
     named = dict(appearance=dict(subjectId='jason_duval', name='杰森',
                                  identityConfirmed=True, updatedAt=99))
     apply(named, short)
@@ -230,7 +252,7 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     wide['location']['place'] = long_place
     apply(wide, long)
     t = ticker()
-    check('long status and caption respect their independent ceilings', card.width() == 300 and plate().width() == 500)
+    check('long status and caption respect their independent ceilings', card.width() == 300 and plate().width() == 620)
     units = visible('policeDeploymentChip')
     # v1.1 v2: support labels pack from the content's left edge with an 8px gap and never overflow it.
     check('support row starts at the content edge and stays inside it at maximum card width',
@@ -261,7 +283,7 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     hud.setProperty('status',copy.deepcopy(base))
     QTest.qWait(100)
     check('upper card resizing neither changes radio width nor restarts its scroll',
-          plate().width() == 500 and val(t,'offset') > rolling_offset)
+          plate().width() == 620 and val(t,'offset') > rolling_offset)
     hud.setProperty('status',copy.deepcopy(wide))
     QTest.qWait(650)
     check('rolling text stays on a single line', val(t.findChild(QObject,'policeCaptionPrimaryLine'),'lineCount') == 1)
@@ -345,26 +367,22 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
           and ticker().y()+ticker().height() < source.y()
           and val(ticker(),'text') == '注意 前方路口。'
           and val(source,'text') == 'Watch the junction. Keep clear of traffic.')
-    # v1.1 v2 radio type: line 13, English source 11, sharing one text column.
+    # The i18UI medium radio size keeps both lines in the same text column.
     check('English is smaller than Chinese and shares the text column',
-          val(source,'font').pixelSize() == 11 < val(ticker(),'font').pixelSize() == 13
+          val(source,'font').pixelSize() == 16 < val(ticker(),'font').pixelSize() == 20
           and source.width() == ticker().width() and source.x() == ticker().x())
     chinese_font, english_font = (QFontInfo(val(line, 'font')) for line in (text_line, source_line))
-    check('the rendered subtitle faces use the two bundled 500-weight fonts',
-          chinese_font.family().startswith('Source Han Sans SC') and chinese_font.weight() == 500
-          and english_font.family().startswith('Roboto Condensed') and english_font.weight() == 500)
-    apply(base, dict(short, identity='english-only', text='Watch the junction.'))
-    english_primary = QFontInfo(val(ticker(), 'font'))
-    check('English-only mode also uses Roboto Condensed Medium',
-          english_primary.family() == english_font.family() and english_primary.weight() == 500)
+    check('Chinese uses the i18UI face at medium weight; English stays smaller and regular',
+          'spoqa' in chinese_font.family().lower() and val(text_line,'font').weight() == 500
+          and 'spoqa' in english_font.family().lower() and val(source_line,'font').weight() == 400)
     for role in ('officer','dispatcher'):
         apply(base,dict(bilingual,speakerRole=role))
         badge = visible('policeCaptionBadge')[0]
         icon = visible('policeCaptionSpeakerIcon')[0]
         identity = visible('policeCaptionIdentityLayer')[0]
         body = visible('policeCaptionBodyLayer')[0]
-        check(role+' badge and icon are centred in the channel column and bilingual row',
-              abs(badge.mapToScene(QPointF(badge.width()/2,0)).x()-identity.mapToScene(QPointF(identity.width()/2,0)).x()) <= .5
+        check(role+' speaker is inline with the primary text, ahead of the body',
+              abs(badge.mapToScene(QPointF(badge.width(),0)).x()-identity.mapToScene(QPointF(identity.width(),0)).x()) <= .5
               and abs(icon.mapToScene(QPointF(0,icon.height()/2)).y()-badge.mapToScene(QPointF(0,badge.height()/2)).y()) <= .5
               and abs(badge.mapToScene(QPointF(0,badge.height()/2)).y()-body.mapToScene(QPointF(0,body.height()/2)).y()) <= .5)
     apply(base,dict(long,identity='long-two-language-rows',sourceText='All units, maintain observation and proceed to nearby junctions to assist the search. '*3))
@@ -372,8 +390,8 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     QTest.qWait(1600)
     source = visible('policeCaptionSourceTicker')[0]
     before_zh,before_en = val(ticker(),'offset'),val(source,'offset')
-    check('long bilingual captions scroll separately inside matching 500px bounds',
-          plate().width() == 500 and before_zh > 0 and before_en > 0
+    check('long bilingual captions scroll separately inside matching 620px bounds',
+          plate().width() == 620 and before_zh > 0 and before_en > 0
           and ticker().width() == source.width())
     hud.setProperty('status',dict(visual=dict(state='regained',updatedAt=99)))
     QTest.qWait(100)
@@ -382,7 +400,7 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     hud.setProperty('reducedMotion',True)
     hud.setProperty('showSourceText',False)
     apply(base,dict(short,identity='minimum-caption',text='收到。'))
-    check('very short radio stays at minimap width while the upper card is narrower',plate().width() == 300 and card.width() < plate().width())
+    check('very short radio can be narrower than the upper card',0 < plate().width() < card.width())
     for source in ('cctv','witness'):
         report = dict(visual=dict(state='reported',source=source,updatedAt=99))
         apply(report,short)

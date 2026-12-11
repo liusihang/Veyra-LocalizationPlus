@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 
+#include "GameSubController.h"
 #include "GameSubPaths.h"
 
 #include <QCoreApplication>
 #include <QDesktopServices>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QObject>
@@ -26,9 +29,14 @@ class GameSubUpdates final : public QObject {
     Q_PROPERTY(bool pending READ pending NOTIFY changed)
     Q_PROPERTY(qint64 plugin READ plugin NOTIFY changed)
     Q_PROPERTY(QVariantMap database READ database NOTIFY changed)
+    Q_PROPERTY(bool subtitleAvailable READ subtitleAvailable NOTIFY changed)
+    Q_PROPERTY(bool subtitleInstalling READ subtitleInstalling NOTIFY changed)
+    Q_PROPERTY(QString subtitleLanguage READ subtitleLanguage NOTIFY changed)
+    Q_PROPERTY(QVariantMap subtitleResult READ subtitleResult NOTIFY changed)
+    Q_PROPERTY(QVariantList publishedLanguages READ publishedLanguages NOTIFY changed)
 public:
-    explicit GameSubUpdates(QObject* parent = nullptr)
-        : QObject(parent), root_(QString::fromStdWString(gameSubRoot(
+    explicit GameSubUpdates(GameSubController& controller, QObject* parent = nullptr)
+        : QObject(parent), controller_(controller), root_(QString::fromStdWString(gameSubRoot(
               QDir(QCoreApplication::applicationDirPath()).filesystemPath()).wstring())) {
         configure(process_);
         deadline_.setSingleShot(true);
@@ -53,6 +61,43 @@ public:
     bool pending() const { return QFileInfo::exists(root_.filePath(QStringLiteral(".updates/pending.json"))); }
     qint64 plugin() const { return plugin_; }
     QVariantMap database() const { return database_; }
+    bool subtitleAvailable() const {
+        const QDir runtime(controller_.runtimeDirectory());
+        return !controller_.resourceManifest().isEmpty() && QFileInfo(runtime.filePath(pythonName)).isFile()
+            && QFileInfo(runtime.filePath(QStringLiteral("app/gamesub/subtitle_updates.py"))).isFile();
+    }
+    bool subtitleInstalling() const { return action_ == QLatin1String("subtitle-install"); }
+    QString subtitleLanguage() const { return subtitleLanguage_; }
+    QVariantMap subtitleResult() const { return subtitleResult_; }
+    QVariantList publishedLanguages() const { return publishedLanguages_; }
+    void setSubtitleLanguage(const QString& language) {
+        if (subtitleLanguage_ == language) return;
+        subtitleLanguage_ = language;
+        subtitleResult_.clear();
+        emit changed();
+    }
+    Q_INVOKABLE void checkSubtitles() {
+        if (busy() || !subtitleAvailable() || subtitleLanguage_.isEmpty()) return;
+        action_ = QStringLiteral("subtitle-check");
+        requestLanguage_ = subtitleLanguage_;
+        subtitleResult_ = {{QStringLiteral("status"), QStringLiteral("checking")}};
+        emit changed();
+        startSubtitleProcess(QStringLiteral("check"), 45000);
+    }
+    Q_INVOKABLE void installSubtitles() {
+        if (busy() || !subtitleAvailable() || subtitleLanguage_.isEmpty()) return;
+        const auto resources = subtitleResult_.value(QStringLiteral("resources")).toMap();
+        bool offered = false;
+        for (const auto& resource : resources)
+            if (resource.toMap().value(QStringLiteral("mode")).toString() == QLatin1String("available")) offered = true;
+        if (!offered) return;
+        requestLanguage_ = subtitleLanguage_;
+        action_ = QStringLiteral("subtitle-install");
+        controller_.pauseForSubtitleUpdate(true);
+        workerWait_.start();
+        emit changed();
+        waitForSubtitleWorker();
+    }
     Q_INVOKABLE void automaticCheck() {
         if (scheduled_ || !available()
             || QCoreApplication::arguments().contains(QStringLiteral("--portable-update-probe"))) return;
@@ -99,6 +144,7 @@ public:
 signals:
     void changed();
     void updateOffered();
+    void subtitlesInstalled();
     void notice(const QString& text, bool error);
 
 private:
@@ -119,40 +165,83 @@ private:
         deadline_.start(timeout);
         process_.start(root_.filePath(pythonName), arguments(root_, action, tail));
     }
+    void startSubtitleProcess(const QString& command, int timeout) {
+        const auto manifest = controller_.resourceManifest();
+        if (manifest.isEmpty()) { finish(false); return; }
+        const QDir runtime(controller_.runtimeDirectory());
+        deadline_.start(timeout);
+        process_.start(runtime.filePath(pythonName),
+            {QStringLiteral("-B"), QStringLiteral("-I"), QStringLiteral("-m"),
+             QStringLiteral("gamesub.subtitle_updates"), command, root_.absolutePath(),
+             requestLanguage_, manifest});
+    }
+    void waitForSubtitleWorker() {
+        if (requestLanguage_ != subtitleLanguage_ || workerWait_.hasExpired(4000)) {
+            finish(false);
+        } else if (controller_.subtitleWorkerStopped()) {
+            startSubtitleProcess(QStringLiteral("install"), 15 * 60 * 1000);
+        } else {
+            QTimer::singleShot(50, this, [this] { waitForSubtitleWorker(); });
+        }
+    }
     void finish(bool valid) {
         if (action_.isEmpty()) return;
         deadline_.stop();
         const auto action = std::exchange(action_, QString{});
         const auto output = QJsonDocument::fromJson(process_.readAllStandardOutput()).object();
         const auto status = output.value(QStringLiteral("status")).toString();
-        if (!valid || status.isEmpty()) {
+        if (action == QLatin1String("subtitle-check") || action == QLatin1String("subtitle-install")) {
+            const bool installing = action == QLatin1String("subtitle-install");
+            if (valid && output.contains(QStringLiteral("locales")))
+                publishedLanguages_ = output.value(QStringLiteral("locales")).toArray().toVariantList();
+            if (requestLanguage_ == subtitleLanguage_) {
+                if (valid && !status.isEmpty()) {
+                    subtitleResult_ = output.toVariantMap();
+                } else {
+                    subtitleResult_.clear();
+                    subtitleResult_[QStringLiteral("status")] = QStringLiteral("error");
+                    qWarning("GameSub subtitle %s failed: %s", qPrintable(action),
+                             qPrintable(output.value(QStringLiteral("detail")).toString()));
+                }
+            }
+            if (installing) {
+                controller_.pauseForSubtitleUpdate(false);
+                emit subtitlesInstalled();
+            }
+        } else if (!valid || status.isEmpty()) {
             qWarning("GameSub update %s failed: %s", qPrintable(action),
                      qPrintable(output.value(QStringLiteral("detail")).toString()));
             if (action != QStringLiteral("check") || manual_)
-                emit notice(action == QStringLiteral("check") ? tr("检查 GameSub 更新失败，请检查更新源或网络")
-                           : tr("GameSub 更新未完成，现有文件未替换"), true);
+                emit notice(action == QStringLiteral("check") ? tr("检查字幕组件更新失败，请检查更新源或网络")
+                           : tr("LocalizationPlus 更新未完成，现有文件未替换"), true);
         } else if (action == QStringLiteral("check")) {
             plugin_ = output.value(QStringLiteral("plugin")).toInteger();
             database_ = output.value(QStringLiteral("database")).toObject().toVariantMap();
             if (plugin_) emit updateOffered();
             if (!database_.isEmpty())
-                emit notice(tr("字幕数据库有更新，请在「游戏字幕增强」设置查看"), false);
+                emit notice(tr("语音识别库有更新，请在 LocalizationPlus 设置查看"), false);
             else if (!plugin_ && manual_)
-                emit notice(status == QStringLiteral("disabled") ? tr("GameSub 更新检查已停用")
-                           : pending() ? tr("GameSub 更新已下载，下次启动生效") : tr("GameSub 没有可用更新"), false);
+                emit notice(status == QStringLiteral("disabled") ? tr("字幕组件更新检查已停用")
+                           : pending() ? tr("字幕组件更新已下载，下次启动生效") : tr("字幕组件已是最新"), false);
         } else if (action == QStringLiteral("stage")) {
             plugin_ = 0;
-            emit notice(tr("GameSub 更新已下载，下次启动生效"), false);
+            emit notice(tr("字幕组件更新已下载，下次启动生效"), false);
         } else {
             QDesktopServices::openUrl(QUrl::fromLocalFile(root_.filePath(QStringLiteral("update-sources.json"))));
         }
         emit changed();
     }
+    GameSubController& controller_;
     QDir root_;
     QProcess process_;
     QTimer deadline_;
     QString action_;
     QVariantMap database_;
+    QString subtitleLanguage_;
+    QString requestLanguage_;
+    QVariantMap subtitleResult_;
+    QVariantList publishedLanguages_;
+    QElapsedTimer workerWait_;
     qint64 plugin_ = 0;
     bool scheduled_ = false;
     bool checked_ = false;

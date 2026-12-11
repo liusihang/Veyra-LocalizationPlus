@@ -1,0 +1,188 @@
+"""Switch the interface locale while the packaged HUD renders the same live facts."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("QT_QUICK_BACKEND", "software")
+
+from PySide6.QtCore import QRectF, QTranslator, QUrl
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlApplicationEngine, QJSValue
+from PySide6.QtQuick import QQuickItem
+from PySide6.QtTest import QTest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/gamesub"))
+from package_hud import stage_hud
+
+
+class CatalogTranslator(QTranslator):
+    """Use the shipping catalog with the host's source/disambiguation lookup."""
+
+    def __init__(self, entries, locale):
+        super().__init__()
+        self.entries = entries
+        self.locale = locale
+
+    def isEmpty(self):
+        return False
+
+    def translate(self, context, source, disambiguation=None, n=-1):
+        row = self.entries.get((source, disambiguation or "")) or self.entries.get((source, ""))
+        return row.get(self.locale) if row else None
+
+
+def descendants(item):
+    for child in item.childItems():
+        yield child
+        yield from descendants(child)
+
+
+def properties(item, name):
+    return [child.property("text") for child in descendants(item)
+            if child.objectName() == name and child.isVisible()]
+
+
+def bounds(item):
+    return item.mapRectToScene(QRectF(0, 0, item.width(), item.height()))
+
+
+def as_dict(item, prop):
+    value = item.property(prop)
+    return value.toVariant() if isinstance(value, QJSValue) else value
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out-dir", type=Path, required=True)
+    out = parser.parse_args().out_dir
+    out.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="hud-i18n-", dir=out) as staged:
+        exercise(out, Path(staged))
+
+
+def exercise(out, staged):
+    stage_hud(staged / "GameSub" / "ui")
+    entries = {(row["zh"], row.get("ctx", "")): row for row in json.loads(
+        (ROOT / "i18n/catalog.json").read_text(encoding="utf-8"))["entries"]}
+    app = QGuiApplication([])
+    warnings, scenes = [], []
+    for corner in ("topLeft", "bottomRight"):
+        engine = QQmlApplicationEngine()
+        engine.warnings.connect(lambda ws: warnings.extend(w.toString() for w in ws))
+        engine.loadData(b"""import QtQuick
+import "GameSub/ui" as Display
+Window {
+    width: 1920; height: 1080; color: "#344552"; visible: true
+    Display.Hud { objectName: "hud"; anchors.fill: parent }
+}""", QUrl.fromLocalFile(str((staged / "Preview.qml").resolve())))
+        assert engine.rootObjects(), warnings
+        win = engine.rootObjects()[0]
+        hud = win.findChild(QQuickItem, "hud")
+        police = win.findChild(QQuickItem, "policeOverlay")
+        common = {"visible": True}
+        voices = [
+            dict(common, source="police", audioId="test-dispatch", speakerRole="dispatcher",
+                 translation="앞쪽을 확인하세요.", original="Watch the road ahead."),
+            dict(common, source="police", audioId="test-military", speakerRole="military",
+                 translation="快到路口了。", original="Approaching the junction."),
+            dict(common, source="police", audioId="test-air-unit", speakerRole="air_unit",
+                 translation="目标仍在视野内。", original="Target is still in sight."),
+            dict(common, source="npc", audioId="test-npc",
+                 translation="오늘 정말 덥네.", original="It’s really hot today."),
+        ]
+        status = {
+            "visual": {"state": "regained", "updatedAt": 97},
+            "action": {"state": "pursuit", "label": "重新目视", "updatedAt": 97},
+            "location": {"place": "Ocean Beach", "source": "cctv",
+                         "kind": "known", "role": "police_destination", "updatedAt": 95},
+            "threat": {"label": "可能持械", "certainty": "possible", "updatedAt": 96},
+            "appearances": [{"subjectId": "lucia_caminos", "identityConfirmed": True,
+                             "name": "露西娅·卡米诺斯", "description": "Light jacket", "updatedAt": 96},
+                            {"subjectId": "suspect_b", "description": "Blue trousers", "updatedAt": 98}],
+            "deployments": [{"unit": "空中单位", "stage": "en_route", "updatedAt": 96}],
+        }
+        assert hud.setProperty("hudState", dict(
+            active=True, reducedMotion=True, timeSeconds=100, policePosition=corner,
+            displayMode=0, policeStatus=status, caption=dict(common, channels=voices)))
+        QTest.qWait(250)
+        scenes.append((engine, win, police, corner, police.property("displayedStatusSignature")))
+
+    for locale, (headline, age, badges, prefix, deployment) in {
+        "zh-CN": ("重新目视", "3秒前", {"调度中心", "军方", "空中单位"}, "路人：", "空中单位在途"),
+        "en": ("Visual regained", "3 s ago", {"Dispatch", "Military", "Air unit"}, "NPC: ", "Air unit en route"),
+        "ko": ("용의자 재발견", "3초 전", {"상황실", "군", "공중 부대"}, "NPC: ", "공중 부대 이동 중"),
+        "de": ("Wieder in Sicht", "Vor 3 Sek.", {"Leitstelle", "Militär", "Lufteinheit"},
+               "NPC: ", "Lufteinheit unterwegs"),
+        "zh-TW": ("重新目視", "3秒前", {"調度中心", "軍方", "空中單位"}, "路人：", "空中單位在途中"),
+    }.items():
+        translator = CatalogTranslator(entries, locale)
+        if locale != "zh-CN":
+            assert app.installTranslator(translator)
+        for engine, _, _, _, _ in scenes:
+            engine.setUiLanguage(locale)
+            engine.retranslate()
+        QTest.qWait(180)
+
+        for _, win, police, corner, signature in scenes:
+            case = (locale, corner)
+            assert police.property("displayedStatusSignature") == signature, case
+            assert properties(police, "policeVisualHeadline") == [headline], case
+            assert properties(police, "policeVisualAge") == [age], case
+            assert set(properties(police, "policeCaptionBadgeLabel")) == {x + ":" for x in badges}, case
+            assert properties(police, "policeDeploymentLabel") == [deployment], case
+            for name in ("policeVisualHeadline", "policeStatusBadgeLabel", "policeAppearanceSubject", "policeDeploymentLabel"):
+                item = next(x for x in descendants(police) if x.objectName() == name and x.isVisible())
+                assert not item.property("truncated"), (case, name, item.property("text"),
+                                                       item.width(), item.implicitWidth())
+            npc = properties(win.contentItem(), "gameSubPrimaryLine")
+            assert len(npc) == 1 and prefix in npc[0] and "오늘 정말 덥네." in npc[0], (case, npc)
+            plates = [x for x in descendants(police) if x.objectName() == "policeCaptionPlate" and x.property("active")]
+            assert {as_dict(x, "presented")["text"] for x in plates} == {
+                "앞쪽을 확인하세요.", "快到路口了。", "目标仍在视野内。"}, case
+            play_area = QRectF(0, 0, 1920, 1080)
+            card = win.findChild(QQuickItem, "policeStatusCard")
+            badge = card.findChild(QQuickItem, "policeStatusBadge")
+            headline_item = card.findChild(QQuickItem, "policeVisualHeadline")
+            badge_bounds, headline_bounds = bounds(badge), bounds(headline_item)
+            assert ((badge_bounds.right() <= headline_bounds.left()) if corner == "topLeft"
+                    else (headline_bounds.right() <= badge_bounds.left())), case
+            assert abs(badge_bounds.center().y() - headline_bounds.center().y()) < 1, case
+            panel = win.findChild(QQuickItem, "policeStatusPanel")
+            assert 260 <= bounds(card).width() <= 300 and play_area.contains(bounds(card)), case
+            assert panel.property("radius") == 0 and abs(panel.property("color").alphaF() - .60) < .003, case
+            assert "spoqa" in police.property("uiFont").lower(), case
+            assert all(0 < p.width() <= 620 and play_area.contains(bounds(p)) for p in plates), case
+            assert min(p.width() for p in plates) < 300, case
+            people = sorted((bounds(x) for x in descendants(police)
+                             if x.objectName()=="policeAppearanceRow" and x.isVisible()), key=lambda r: r.left())
+            assert len(people) == 2 and people[0].right() < people[1].left(), case
+            assert abs(people[0].top() - people[1].top()) < 1, case
+            assert all(bounds(card).contains(p) for p in people), case
+            korean = next(p for p in plates if as_dict(p, "presented")["text"] == "앞쪽을 확인하세요.")
+            chinese = next(p for p in plates if as_dict(p, "presented")["text"] == "快到路口了。")
+            ticker = lambda p: p.findChild(QQuickItem, "policeCaptionPrimaryTicker")
+            assert ticker(korean).property("font").family().lower().startswith("suit"), case
+            assert "spoqa" in ticker(chinese).property("font").family().lower(), case
+            icons = [p.findChild(QQuickItem, "policeCaptionSpeakerIcon") for p in plates]
+            assert {i.property("name") for i in icons} == {"speaker-dispatcher", "speaker-military", "speaker-air-unit"}, case
+            assert all(i.property("assetReady") for i in icons), case
+            stack = sorted(plates, key=lambda x: bounds(x).top())
+            assert all(not bounds(a).intersects(bounds(b)) for a, b in zip(stack, stack[1:])), case
+            assert [p.opacity() for p in stack] == [.5, .5, 1], case
+            assert win.grabWindow().save(str(out / f"{locale}-{corner}.png")), case
+        if locale != "zh-CN":
+            app.removeTranslator(translator)
+
+    assert not warnings, warnings
+    for _, win, _, _, _ in scenes:
+        win.close()
+    print("HUD i18n: 5 interface languages, both corners, unchanged captions and police facts")
+
+
+if __name__ == "__main__":
+    main()
