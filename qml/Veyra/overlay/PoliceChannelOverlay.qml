@@ -1690,11 +1690,18 @@ Item {
         if (["报告目视","恢复目视","已恢复目视","visualconfirmed","visualregained","용의자발견","용의자재발견"].indexOf(key) >= 0) return "visual"
         return ""
     }
-    readonly property string captionVisualOnly: visualOnlyMessage(caption?.sourceText || captionDisplayPlain)
+    function visualReportText(value, visibleText) {
+        const source = value?.sourceText || ""
+        // Recognize a known original across languages and keep the legacy
+        // shorthand used by packs without a matching source phrase.
+        return visualOnlyMessage(source) ? source : visibleText
+    }
+    readonly property string captionVisualText: visualReportText(caption, captionDisplayPlain)
+    readonly property string captionVisualOnly: visualOnlyMessage(captionVisualText)
     readonly property bool captionRedundant: hasAnyStatus && !captionProvisional && visualObj !== null
         && !visualStale && captionVisualOnly !== ""
         && (captionVisualOnly === "lost" ? visualState === "lost"
-            && (!/搜索|search|수색/i.test(caption?.sourceText || captionDisplayPlain) || mergeSearch) : isVisualConfirmed)
+            && (!/搜索|search|수색/i.test(captionVisualText) || mergeSearch) : isVisualConfirmed)
     readonly property bool captionSuperseded: hasAnyStatus && !captionProvisional && visualObj !== null
         && captionVisualOnly !== "" && timedCaptionAt >= 0
         && timedCaptionAt < Number(visualObj.updatedAt)
@@ -1724,7 +1731,7 @@ Item {
     function captionIsVisible(value) {
         if (!showCaption || !hasVideoArea || !value || value.visible === false || !captionPlain(value).trim()) return false
         if (captionRole(value) === "military") return true
-        const plain = value.sourceText || captionPlain(value), visual = visualOnlyMessage(plain)
+        const plain = visualReportText(value, captionPlain(value)), visual = visualOnlyMessage(plain)
         if (hasAnyStatus && value.provisional !== true && visualObj !== null && visual !== "") {
             if (!visualStale && (visual === "lost" ? visualState === "lost"
                 && (!/搜索|search|수색/i.test(plain) || mergeSearch) : isVisualConfirmed)) return false

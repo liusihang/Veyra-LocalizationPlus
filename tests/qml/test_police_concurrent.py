@@ -113,9 +113,12 @@ Display.Hud { id:hud; objectName:"hud"; anchors.fill:parent }
     # Filtering and support holds apply to each input rather than just input 0.
     apply([cue('duplicate-visual',text='恢复目视'),two],reducedMotion=True,policeStatus=report)
     check('only redundant visual caption is filtered; concurrent tactical speech remains',len(live())==1 and val(live()[0],'presented')['text']==two['translation'])
+    apply([cue('translated-visual',text='هدف دوباره دیده شد',en='Visual regained'),two])
+    check('known original visual phrase is filtered across subtitle locales',
+          len(live())==1 and val(live()[0],'presented')['text']==two['translation'])
     support=dict(deployments=[dict(unit='空中单位',stage='on_scene',assetId='dispatcher-two',updatedAt=99)])
     apply([one,two],policeStatus=support,timeSeconds=118)
-    check('matching second caption extends its own support fact',val(police,'deploymentHoldUntil').get('空中单位:99',0)>=123)
+    check('matching second caption extends its own support fact',val(police,'deploymentHoldUntil').get('air_unit:99',0)>=123)
     check('only the matching confirmed support line is replaced by the authored board row',
           len(live())==1 and plate('officer-one') in live())
     third=cue('third','officer');fourth=cue('fourth','dispatcher')
