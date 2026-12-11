@@ -1,4 +1,5 @@
-from contextlib import closing
+from contextlib import closing, redirect_stdout
+import io
 import importlib.util
 import json
 from pathlib import Path
@@ -70,7 +71,10 @@ class PrepareResourcesTests(unittest.TestCase):
         self.assertFalse((self.small/'recognition/police/dispatch.postings.packed.npy').exists())
         self.assertFalse((self.small/'recognition/police/police-metadata.sqlite').exists())
         self.assertTrue((self.small/'languages/zh-Hans/police_dispatch.bundled.sqlite').exists())
-        prepare(self.small)
+        output = io.BytesIO()
+        with io.TextIOWrapper(output, encoding='cp1252') as stdout, redirect_stdout(stdout):
+            prepare(self.small)
+            self.assertIn(b'Preparing offline GameSub resources...', output.getvalue())
         self.assertEqual((self.small/READY).read_bytes(),(self.small/REQUEST).read_bytes())
         for f in self.full.rglob('*'):
             if f.is_file():
