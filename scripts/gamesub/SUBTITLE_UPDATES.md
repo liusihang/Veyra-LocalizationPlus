@@ -52,3 +52,8 @@ defaults. An explicitly selected subtitle language falls back to a permitted
 variant for a missing resource, then original text. Missing individual
 translations fall back directly to original text. A bad optional subtitle
 resource is reported independently of the recognition channel.
+
+On the `i18UI` branch, the in-player HUD and recording labels still use the
+player's interface language. The selected subtitle pack controls the subtitle
+text and script layout. The standalone HUD can use the subtitle locale for
+labels when the host does not supply an interface locale.

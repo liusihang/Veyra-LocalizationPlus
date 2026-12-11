@@ -74,14 +74,22 @@ Window { width:960; height:540; visible:true; color:"#293645"
         if locale in ("fa", "ar"):
             assert "\u2068" in primary.property("text") and "Vice City 103.5" in primary.property("text")
         if locale in ("fa", "ar"):
-            last_baseline = (primary.property("baselineOffset") - primary.property("rtlLeading")
-                             + (primary.property("lineCount") - 1) * primary.property("lineHeight"))
-            original_baseline = original.property("y") + original.property("baselineOffset")
-            assert original_baseline - last_baseline >= 12
             band = caption.findChild(QObject, "gameSubBand")
+            last_baseline = primary.mapToItem(band, 0, primary.property("baselineOffset")).y()
+            last_baseline += (primary.property("lineCount") - 1) * primary.property("lineHeight")
+            original_baseline = original.mapToItem(band, 0, original.property("baselineOffset")).y()
+            assert original_baseline - last_baseline >= 12, (locale, last_baseline, original_baseline)
             assert original.mapToItem(band, 0, original.height()).y() <= band.height()
         assert primary.property("contentWidth") <= primary.property("width")
         assert window.grabWindow().save(str(args.out_dir / f"{locale}.png"))
+    # The player explicitly supplies a UI locale. A Persian pack must change
+    # text layout while the host's Chinese status and badge labels stay Chinese.
+    hud.setProperty("hudState", dict(active=True, uiLocale="zh-CN", reducedMotion=True, timeSeconds=10,
+        caption=dict(visible=True, locale="fa", source="radio", original="Vice City", translation=CASES["fa"][0]),
+        policeStatus=dict(visual=dict(state="visual", source="officer", updatedAt=9))))
+    QTest.qWait(80)
+    assert caption.property("rtl") and caption.property("prefix") == "电台："
+    assert police.property("visualStateLabel") == "目视追捕"
     assert not warnings, warnings
     print(f"Rendered and checked {len(CASES)} locales, including RTL, wrapping, switching and police labels.")
 
