@@ -9,7 +9,8 @@ import sqlite3
 from .prepare_resources import plain
 from .update_assets import need
 
-VERSION_DIR = '.resource-versions'
+CACHE_DIR = '.updates'
+RECOGNITION_WORK = 'recognition-work'
 
 
 def select_assets(current, target, patches, baseline=None, *, allow_chain=True, force_full=False):
@@ -61,7 +62,7 @@ def selection(scope, current, target, assets, *, fallback=None):
 def install_guard(recognition_root):
     """Serialize audio and subtitle writes against the same active manifest."""
     root = plain(Path(recognition_root).absolute(), directory=True)
-    store = root/VERSION_DIR
+    store = root/CACHE_DIR
     store.mkdir(exist_ok=True)
     plain(store, directory=True)
     lock = store/'update-lock.sqlite'

@@ -189,7 +189,8 @@ struct GameSubController::Impl {
         const bool multiResource = !resources.isEmpty();
         const auto config = root.absoluteFilePath(QStringLiteral("engine.json"));
         QStringList missing;
-        if (gameSubTransactionUnresolved(root.filesystemPath()))
+        if (gameSubTransactionUnresolved(root.filesystemPath())
+                || (multiResource && gameSubRecognitionUnresolved(paths.resources.parent_path())))
             missing << q.tr("LocalizationPlus 更新尚未恢复，请重启 Veyra");
         if (!QFileInfo(python).isFile())
             missing << q.tr("缺少字幕运行时（GameSub/runtime/python.exe）");

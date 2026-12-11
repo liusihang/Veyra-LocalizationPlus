@@ -1,6 +1,7 @@
-"""Build, apply and roll back versioned recognition data without changing the live matcher."""
+"""Build and safely replace recognition data without changing the live matcher."""
 import argparse
 from contextlib import nullcontext
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ from . import prepare_resources as prep
 from .resource_files import POSTING_FILES, RESOURCE_BUNDLES, RESOURCE_SIDECARS, bundle_paths, mapped
 from .recognition_offers import DEVICE, REVISION, SAFE_ID, recognition_entries, valid_name
 from .update_assets import DIGEST, document, fetch, integer, matches, need
-from .update_workflow import VERSION_DIR, assert_selection, install_guard, select_assets, selection
+from .update_workflow import CACHE_DIR, RECOGNITION_WORK, assert_selection, install_guard, select_assets, selection
 
 SCHEMA = 'veyra.recognition-delta.v1'
 PLAN = 'delta.json'
@@ -59,13 +60,18 @@ def selected(doc, resource):
     raise ValueError(f'Recognition resource is missing: {resource}')
 
 
-def safe_path(root, name):
+def relative_path(root, name):
     need(isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*', name)
          and all(part not in ('.', '..') and not part.endswith('.') and not DEVICE.fullmatch(part)
                  for part in name.split('/')),
          'Unsupported recognition asset path')
+    return root/name
+
+
+def safe_path(root, name, *, bundle=False):
+    path = relative_path(root, name)
     prep.plain_parent(root, name)
-    return prep.plain(root/name)
+    return prep.plain(path, directory=bundle and path.is_dir())
 
 
 def slots(row, root):
@@ -77,7 +83,7 @@ def slots(row, root):
             paths[field] = safe_path(root, row[field])
     for field, names in GROUPS.items():
         if row.get(field) is not None:
-            loc = safe_path(root, row[field])
+            loc = safe_path(root, row[field], bundle=True)
             for name, path in bundle_paths(loc, names).items():
                 paths[f'{field}/{name}'] = prep.plain(path)
     subs = row.get('subtitles', {})
@@ -263,9 +269,52 @@ def rebuild(scratch, after_paths):
         prep.rebuild_candidate(track, offsets, meta, scratch, 'index/data.')
 
 
-def output_paths(plan, previous, version):
-    reused, _, _, _ = entries(plan)
-    paths = {key: previous[key] if key in reused else version/footprint(key) for key in plan['after']}
+def other_paths(doc, active, root):
+    """Protect assets shared by other banks, including their flat bundles."""
+    files, directories = set(), set()
+    for row in doc['resources']:
+        if row is active:
+            continue
+        subs = row.get('subtitles')
+        values = [row.get(k) for k in (*SINGLES, 'references')]
+        values.extend(subs.values() if isinstance(subs, dict) else [subs])
+        paths = [root/v for v in values if isinstance(v, str) and v]
+        for field, names in GROUPS.items():
+            value = row.get(field)
+            if isinstance(value, str) and value:
+                loc = root/value
+                try:
+                    paths.extend(bundle_paths(loc, names).values())
+                except ValueError:
+                    # A missing or unusable bank must not prevent updating
+                    # another bank. Preserve the path it still declares.
+                    paths.append(loc)
+        for path in paths:
+            resolved = path.resolve()
+            (directories if resolved.is_dir() else files).add(resolved)
+    def shared(path):
+        path = path.resolve()
+        return path in files or any(d in path.parents for d in directories)
+    return shared
+
+
+def output_paths(plan, previous, home, shared):
+    """Keep existing filenames whenever the target layout permits it."""
+    reused, _, staged, _ = entries(plan)
+    paths = {key: previous[key] for key in reused if key not in plan['aliases']}
+    reserved = set(paths.values())
+    for field in GROUPS:
+        group = sorted(k for k in staged if k.startswith(field+'/'))
+        if group:
+            keep = all(k in previous and not shared(previous[k]) and previous[k] not in reserved for k in group)
+            for k in group:
+                paths[k] = previous[k] if keep else home/footprint(k)
+                reserved.add(paths[k])
+    for key in sorted(staged - paths.keys()):
+        old = previous.get(key)
+        paths[key] = old if old is not None and old not in reserved and not shared(old) else home/footprint(key)
+        need(paths[key] not in reserved, 'Recognition assets have conflicting destinations')
+        reserved.add(paths[key])
     for key, anchor in plan['aliases'].items():
         paths[key] = paths[anchor]
     return paths
@@ -279,8 +328,11 @@ def next_row(row, paths, root, revision):
         relative = path.relative_to(root).as_posix()
         if field == 'subtitles':
             new.setdefault('subtitles', {})[name] = relative
-        elif field not in GROUPS or GROUPS[field][0] == name:
+        elif field not in GROUPS:
             new[field] = relative
+        elif GROUPS[field][0] == name:
+            directory = path.parent.relative_to(root).as_posix()
+            new[field] = directory if row.get(field) == directory else relative
     return new
 
 
@@ -293,59 +345,123 @@ def verify_files(paths, specs):
         need(seen[path] == spec, f'Recognition resource checksum differs: {key}')
 
 
-def build_version(package, plan, base_paths, root, versions, version, raw, before, after):
-    _, derived, staged, blobs = entries(plan)
-    state = {'before': path_options(before), 'after': path_options(after), 'specs': plan['before']}
-    if version.exists() or version.is_symlink():
-        prep.plain(version, directory=True)
-        need(packed_json(prep.plain(version/'previous.json')) == state,
-             'An unrelated resource version already exists; use the full resource install')
-        paths = output_paths(plan, base_paths, version)
-        for asset in paths.values():
-            prep.plain_parent(root, asset.relative_to(root))
-        verify_files(paths, plan['after'])
-        check_index_binding(paths)
-        return
-    required = sum(plan['after'][k]['bytes'] for k in staged)
-    need(shutil.disk_usage(root).free >= required + 32*1024**2,
-         f'Not enough free space for the new recognition library ({required:,} bytes plus working space)')
-    with TemporaryDirectory(prefix='.stage-', dir=versions) as directory:
-        scratch = Path(directory)
-        for key in sorted(staged - derived):
-            out = scratch/footprint(key)
-            out.parent.mkdir(parents=True, exist_ok=True)
-            if key in blobs:
-                with package.open(blob_name(key)) as stream:
-                    apply_blocks(stream, base_paths.get(key), out, plan['after'][key]['bytes'])
-            else:
-                shutil.copyfile(base_paths[key], out)
-        paths = output_paths(plan, base_paths, scratch)
-        # Validate the inputs before NumPy reads them and before allocating the
-        # derived arrays. Validate the final output against the published bytes.
-        verify_files(paths, {k: spec for k, spec in plan['after'].items() if k not in derived})
-        check_index_binding(paths)
-        if derived:
-            rebuild(scratch, paths)
-            verify_files(paths, {k: plan['after'][k] for k in derived})
-        (scratch/'previous.json').write_bytes(encode(state))
-        (scratch/'previous-resources.json').write_bytes(raw)
-        scratch.rename(version)
+def stage_files(package, plan, base_paths, scratch):
+    reused, derived, staged, blobs = entries(plan)
+    for key in sorted(staged - derived):
+        out = scratch/footprint(key)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        if key in blobs:
+            with package.open(blob_name(key)) as stream:
+                apply_blocks(stream, base_paths.get(key), out, plan['after'][key]['bytes'])
+        else:
+            shutil.copyfile(base_paths[key], out)
+    paths = {key: base_paths[key] if key in reused else scratch/footprint(key) for key in plan['after']}
+    for key, anchor in plan['aliases'].items():
+        paths[key] = paths[anchor]
+    verify_files(paths, {k: spec for k, spec in plan['after'].items() if k not in derived})
+    check_index_binding(paths)
+    if derived:
+        rebuild(scratch, paths)
+        verify_files(paths, {k: plan['after'][k] for k in derived})
 
 
-def path_options(row):
-    # These two fields are the user settings; an update/rollback keeps them.
-    return {k: v for k, v in row.items() if k not in ('enabled', 'priority')}
+def write_durable(path, data):
+    with path.open('xb') as stream:
+        stream.write(data)
+        stream.flush()
+        os.fsync(stream.fileno())
 
 
-def switch(path, raw, desired):
+def exists(path):
+    # Unlike exists(), lstat distinguishes absent from unreadable or dangling.
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    return True
+
+
+def transaction_path(root, name):
+    path = relative_path(root, name)
+    need(Path(name).parts[0].casefold() not in (CACHE_DIR, 'runtime', 'app', 'ui', 'languages'),
+         'Recognition files must be stored outside runtime and user data folders')
+    return path
+
+
+def recover_work(root, work):
+    if not exists(work):
+        return False
+    prep.plain(work, directory=True)
+    journal = work/'journal.json'
+    if exists(journal):
+        state = packed_json(prep.plain(journal))
+        path = safe_path(root, state['manifest'])
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        if digest == state['before']:
+            for i, (name, _, original) in reversed(list(enumerate(state['moves']))):
+                target = transaction_path(root, name)
+                prep.plain_parent(root, name)
+                backup = work/'backup'/str(i)
+                if original:
+                    if exists(backup):
+                        prep.plain(work/'backup', directory=True)
+                        os.replace(prep.plain(backup), target)
+                    else:
+                        prep.plain(target)
+                elif exists(target):
+                    prep.plain(target).unlink()
+        else:
+            need(digest == state['after'], 'Recognition manifest changed during recovery')
+    # Once the manifest and library agree, no backups are needed. Drop the
+    # marker first so interruption during cleanup cannot initiate a rollback.
+    journal.unlink(missing_ok=True)
+    shutil.rmtree(work)
+    return True
+
+
+def recover(root, *, launcher_pid=None):
+    root = prep.plain(Path(root).absolute(), directory=True)
+    require_closed(launcher_pid=launcher_pid)
+    with install_guard(root) as cache:
+        return recover_work(root, cache/RECOGNITION_WORK)
+
+
+def replace_library(root, path, raw, desired, work, previous, target, staged, shared):
     need(path.read_bytes() == raw, 'Recognition manifest changed during update; retry')
-    with TemporaryDirectory(prefix='.switch-', dir=path.parent) as d:
-        out = Path(d)/path.name
-        with out.open('wb') as handle:
-            handle.write(desired)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(out, path)
+    written = {target[k]: footprint(k) for k in staged}
+    obsolete = set(previous.values()) - set(target.values())
+    removals = {p for p in obsolete if not shared(p)}
+    known = set(previous.values())
+    moves = []
+    for dest in sorted(set(written) | removals):
+        name = dest.relative_to(root).as_posix()
+        transaction_path(root, name)
+        need(dest != path and not shared(dest), 'Recognition update would overwrite a shared file')
+        # Descend one level at a time: never follow an existing link or junction.
+        parent = root
+        for part in Path(name).parent.parts:
+            parent = parent/part
+            parent.mkdir(exist_ok=True)
+            prep.plain(parent, directory=True)
+        original = exists(dest)
+        if original:
+            need(dest in known, 'Recognition destination is already occupied by another file')
+            prep.plain(dest)
+        moves.append((name, written.get(dest), original))
+    (work/'backup').mkdir()
+    write_durable(work/'next.json', desired)
+    write_durable(work/'journal.tmp', encode({
+        'manifest': path.name, 'moves': moves,
+        'before': hashlib.sha256(raw).hexdigest(), 'after': hashlib.sha256(desired).hexdigest(),
+    }))
+    os.replace(work/'journal.tmp', work/'journal.json')
+    for i, (name, payload, original) in enumerate(moves):
+        dest = transaction_path(root, name)
+        if original:
+            os.replace(dest, work/'backup'/str(i))
+        if payload is not None:
+            os.replace(work/'stage'/payload, dest)
+    os.replace(work/'next.json', path)
 
 
 def require_closed(*, launcher_pid=None):
@@ -365,36 +481,18 @@ def check_prepared(root):
              'Launch Veyra once to finish preparing the existing library, then close it and retry')
 
 
-def change(root, package_path=None, *, resource=None, rollback=False, expected_sha=None, resources_path=None,
-           launcher_pid=None):
-    """Publish only the chosen row, with the previous complete library retained."""
+def change(root, package_path, *, resource=None, expected_sha=None, resources_path=None, launcher_pid=None):
+    """Replace one bank, keeping the old bytes only until commit or recovery."""
     root = prep.plain(Path(root).absolute(), directory=True)
     require_closed(launcher_pid=launcher_pid)
-    check_prepared(root)
     path = Path(resources_path).absolute() if resources_path is not None else root/prep.RESOURCE_MANIFEST
     need(path.parent == root, 'The active recognition manifest must belong to its resource root')
-    with install_guard(root) as version_root:
+    relative_path(root, path.name)
+    with install_guard(root) as cache:
+        work = cache/RECOGNITION_WORK
+        recover_work(root, work)
+        check_prepared(root)
         raw, doc = manifest(path)
-        if rollback:
-            need(valid_name(SAFE_ID, resource), 'Select a recognition resource to roll back')
-            installed = selected(doc, resource)
-            need(valid_name(REVISION, installed.get('revision')), 'Invalid installed recognition revision')
-            prep.plain_parent(version_root, f"{resource}/{installed['revision']}/previous.json")
-            version = version_root/resource/installed['revision']
-            state = packed_json(prep.plain(version/'previous.json'))
-            need(path_options(installed) == path_options(state['after']),
-                 'Recognition resource was changed after the update')
-            before_raw, before_doc = manifest(version/'previous-resources.json')
-            before = selected(before_doc, resource)
-            need(path_options(before) == state['before'], 'Invalid recognition rollback record')
-            verify_files(slots(before, root), state['specs'])
-            target = path_options(before)
-            target.update({k: installed[k] for k in ('enabled', 'priority') if k in installed})
-            doc['resources'][doc['resources'].index(installed)] = target
-            switch(path, raw, before_raw if doc == before_doc else encode(doc))
-            return dict(mode='rolled-back', resource=resource, revision=before['revision'],
-                        can_rollback=can_rollback(root, target))
-
         if expected_sha is not None:
             need(matches(DIGEST, expected_sha) and prep.file_spec(Path(package_path))['sha256'] == expected_sha,
                  'Recognition update archive SHA-256 differs')
@@ -405,23 +503,27 @@ def change(root, package_path=None, *, resource=None, rollback=False, expected_s
             installed = selected(doc, resource)
             if installed.get('revision') == plan['target']:
                 verify_files(slots(installed, root), plan['after'])
-                return dict(mode='current', resource=resource, revision=plan['target'],
-                            can_rollback=can_rollback(root, installed))
+                return dict(mode='current', resource=resource, revision=plan['target'])
             need(installed.get('revision') == plan['base'] and installed.get('backend') == plan['backend'],
                  'Wrong base recognition revision; use the matching update or the full recognition library')
-            paths = slots(installed, root)
-            need(paths.keys() == plan['before'].keys(), 'Installed recognition layout differs from the update')
-            verify_files(paths, plan['before'])
-            versions = version_root/resource
-            versions.mkdir(exist_ok=True)
-            prep.plain(versions, directory=True)
-            version = versions/plan['target']
-            updated = next_row(installed, output_paths(plan, paths, version), root, plan['target'])
-            build_version(package, plan, paths, root, versions, version, raw, installed, updated)
-            doc['resources'][doc['resources'].index(installed)] = updated
-            switch(path, raw, encode(doc))
-            return dict(mode='patch', resource=resource, revision=plan['target'],
-                        from_revision=plan['base'], can_rollback=True)
+            previous = slots(installed, root)
+            need(previous.keys() == plan['before'].keys(), 'Installed recognition layout differs from the update')
+            verify_files(previous, plan['before'])
+            shared = other_paths(doc, installed, root)
+            home = root/'recognition'/'current'/resource
+            paths = output_paths(plan, previous, home, shared)
+            _, _, staged, _ = entries(plan)
+            required = sum(plan['after'][k]['bytes'] for k in staged)
+            need(shutil.disk_usage(root).free >= required + 32*1024**2,
+                 f'Not enough free space for the new recognition library ({required:,} bytes plus working space)')
+            doc['resources'][doc['resources'].index(installed)] = next_row(installed, paths, root, plan['target'])
+            work.mkdir()
+            try:
+                stage_files(package, plan, previous, work/'stage')
+                replace_library(root, path, raw, encode(doc), work, previous, paths, staged, shared)
+            finally:
+                recover_work(root, work)
+            return dict(mode='patch', resource=resource, revision=plan['target'], from_revision=plan['base'])
 
 
 def read_recognition_offer(offer_path):
@@ -430,18 +532,6 @@ def read_recognition_offer(offer_path):
     with prep.plain(Path(offer_path)).open('rb') as stream:
         raw = stream.read(MAX_MANIFEST+1)
     return read_offer(raw, None).get('database') or {}
-
-
-def can_rollback(root, installed):
-    if not (installed and valid_name(SAFE_ID, installed.get('id'))
-            and valid_name(REVISION, installed.get('revision'))):
-        return False
-    row = f"{installed['id']}/{installed['revision']}/previous.json"
-    try:
-        receipt = safe_path(root, f'{VERSION_DIR}/{row}')
-        return path_options(installed) == packed_json(receipt)['after']
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
 
 
 def recognition_plan(resources_path, database, resource=None):
@@ -457,7 +547,7 @@ def recognition_plan(resources_path, database, resource=None):
         row = installed.get(rid)
         current = row.get('revision') if row else None
         target = revisions.get(rid)
-        result = {'mode': 'unpublished', 'can_rollback': can_rollback(resources_path.parent, row)}
+        result = {'mode': 'unpublished'}
         if target is not None:
             if current == target:
                 result.update(mode='current', revision=target)
@@ -492,7 +582,7 @@ def from_offer(root, offer_path, resource, *, resources_path=None, expected_sele
         return dict(decision, resource=resource)
     need(decision['mode'] == 'available', 'No delta for this revision; use the full recognition library')
     asset = assets[resource]
-    with TemporaryDirectory(prefix='.download-', dir=root) as tmp:
+    with TemporaryDirectory(prefix='veyra-recognition-download-') as tmp:
         package_path = Path(tmp)/'update.zip'
         fetch(asset, None, package_path)
         with ZipFile(package_path) as package:
@@ -507,8 +597,8 @@ def arguments(parser):
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--package', type=Path, help='Local recognition delta ZIP')
     source.add_argument('--offer', type=Path, help='Cached signed component offer (.updates/offer.json)')
-    source.add_argument('--rollback', action='store_true')
-    parser.add_argument('--resource', help='Resource ID for signed offers and rollback')
+    source.add_argument('--recover', action='store_true', help='Finish recovery of an interrupted install')
+    parser.add_argument('--resource', help='Resource ID for signed offers')
     parser.add_argument('--sha256', help='Expected SHA-256 for a local ZIP')
 
 
@@ -516,8 +606,9 @@ def run(args):
     need(not args.sha256 or args.package is not None, '--sha256 requires --package')
     if args.offer:
         return from_offer(prep.plain(args.install_root.absolute(), directory=True), args.offer, args.resource)
-    return change(args.install_root, args.package, resource=args.resource, rollback=args.rollback,
-                  expected_sha=args.sha256)
+    if args.recover:
+        return dict(mode='recovered' if recover(args.install_root) else 'none')
+    return change(args.install_root, args.package, resource=args.resource, expected_sha=args.sha256)
 
 
 ERRORS = (BadZipFile, OSError, ValueError, KeyError, TypeError, AttributeError, sqlite3.Error,

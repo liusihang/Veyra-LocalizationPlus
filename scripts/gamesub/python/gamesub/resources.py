@@ -10,6 +10,7 @@ import sqlite3
 from .config import Config, NPC_STARTUP_INTERVAL
 from .fingerprint import Library
 from .resource_files import POSTING_FILES, TEMPLATE_FILES, TRACK_POSTING_FILES, bundle_paths
+from .update_workflow import CACHE_DIR, RECOGNITION_WORK
 
 
 LOCALE_FALLBACKS = {'zh-hant': ('zh-Hans',), 'es-419': ('es',)}
@@ -261,6 +262,12 @@ class Resource:
 def load_resources(path, language='zh-Hans', *, issues=None, language_roots=()):
     """When requested, report bad enabled entries and return the usable ones."""
     path = Path(path).resolve()
+    try:
+        (path.parent/CACHE_DIR/RECOGNITION_WORK).lstat()
+    except FileNotFoundError:
+        pass
+    else:
+        raise ValueError('An interrupted recognition update must be recovered; restart from Veyra.exe')
     candidates = locale_candidates(language)
     roots = dict.fromkeys([*(Path(root).resolve() for root in language_roots), path.parent])
     directories = [_language_directories(root) for root in roots]

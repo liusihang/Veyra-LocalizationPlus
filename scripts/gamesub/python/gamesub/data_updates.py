@@ -14,7 +14,7 @@ def data_update(action, kind, resources, *, install_root=None, resource=None, lo
                 offer=None, expected_selection=None, tier='approved', force_full=False, picks=None, launcher_pid=None):
     """Check or mutate the chosen data resource through its existing applier."""
     player_actions = ('check-online', 'queue', 'apply-pending')
-    need(kind in ('subtitles', 'recognition') and action in ('check', 'install', 'rollback', *player_actions),
+    need(kind in ('subtitles', 'recognition') and action in ('check', 'install', *player_actions),
          'Unknown data update kind or action')
     need(expected_selection is None or (action == 'install' and resource is not None
          and matches(DIGEST, expected_selection)), 'An install selection requires one named resource')
@@ -36,7 +36,6 @@ def data_update(action, kind, resources, *, install_root=None, resource=None, lo
             result = recognition_queue.apply_pending(root, resources, launcher_pid)
         return {**response, **result}
     if kind == 'subtitles':
-        need(action != 'rollback', 'Subtitle updates recover with a full baseline; rollback is for recognition')
         need(matches(subtitles.SAFE_LOCALE, locale), 'Invalid subtitle language')
         need(resource is None or matches(subtitles.SAFE_ID, resource), 'Invalid subtitle resource ID')
         need(tier in subtitles.TIERS, 'Invalid subtitle tier')
@@ -48,23 +47,20 @@ def data_update(action, kind, resources, *, install_root=None, resource=None, lo
 
     need(index is None and locale is None and not force_full and tier == 'approved',
          'This command uses a signed recognition offer, not a subtitle index or tier')
-    if action == 'rollback':
-        result = recognition.change(resources.parent, resource=resource, rollback=True, resources_path=resources)
-    else:
-        offer = Path(offer) if offer is not None else root/'.updates'/'offer.json'
-        if action == 'check':
-            decisions, _ = recognition.recognition_plan(resources, recognition.read_recognition_offer(offer), resource)
-            return dict(response, status='ok', resources=decisions)
-        need(resource is not None, 'Select one recognition resource to install')
-        result = recognition.from_offer(resources.parent, offer, resource, resources_path=resources,
-                                        expected_selection=expected_selection)
+    offer = Path(offer) if offer is not None else root/'.updates'/'offer.json'
+    if action == 'check':
+        decisions, _ = recognition.recognition_plan(resources, recognition.read_recognition_offer(offer), resource)
+        return dict(response, status='ok', resources=decisions)
+    need(resource is not None, 'Select one recognition resource to install')
+    result = recognition.from_offer(resources.parent, offer, resource, resources_path=resources,
+                                    expected_selection=expected_selection)
     rid = result.pop('resource')
     return dict(response, status='ok', resources={rid: result})
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('action', choices=('check', 'install', 'rollback', 'check-online', 'queue', 'apply-pending'))
+    p.add_argument('action', choices=('check', 'install', 'check-online', 'queue', 'apply-pending'))
     p.add_argument('--kind', required=True, choices=('subtitles', 'recognition'))
     p.add_argument('--resources', type=Path, required=True, help='Active recognition resources.json')
     p.add_argument('--install-root', type=Path, help='GameSub root for language packs and the cached signed offer')

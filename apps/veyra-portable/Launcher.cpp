@@ -125,9 +125,14 @@ bool gameSubComponentTransactionUnresolved(const fs::path& gamesub) {
     return !journal || journal->kind != FailureKind::Missing;
 }
 
+bool gameSubRecognitionUnresolved(const fs::path& cache) {
+    const auto work = checkPath(cache / L"recognition-work", true);
+    return !work || work->kind != FailureKind::Missing;
+}
+
 void prepareGameSub(const fs::path& root) {
     const auto gamesub = root / L"GameSub";
-    if (gameSubComponentTransactionUnresolved(gamesub)) return;
+    if (gameSubComponentTransactionUnresolved(gamesub) || gameSubRecognitionUnresolved(gamesub / L".updates")) return;
     const auto request = gamesub / L"prepare-needed.txt";
     const auto missing = checkPath(request, false);
     if (missing && missing->kind == FailureKind::Missing) return;
@@ -154,7 +159,8 @@ void applyQueuedRecognition(const fs::path& root) {
     const auto cache = gamesub / L".updates";
     if (gameSubComponentTransactionUnresolved(gamesub)) return;
     const auto request = cache / L"recognition-pending.json";
-    if (!plainPath(gamesub, true) || !plainPath(cache, true) || !plainPath(request, false)) return;
+    if (!plainPath(gamesub, true) || !plainPath(cache, true)
+        || (!gameSubRecognitionUnresolved(cache) && !plainPath(request, false))) return;
     // The launcher owns the installation lock and has not started the player.
     const auto result = run(gamesub / L"runtime" / L"python.exe",
         {L"-B", L"-I", L"-u", L"-m", L"gamesub.data_updates", L"apply-pending",

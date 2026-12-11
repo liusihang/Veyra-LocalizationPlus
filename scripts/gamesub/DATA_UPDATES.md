@@ -12,7 +12,7 @@ $gs = 'D:\Veyra\GameSub'
 
 - `check` 只读，可以省略 `--resource` 查询所有适用的库。识别库默认读取 `<install-root>/.updates/offer.json`（组件更新检查缓存的签名公告），也可通过 `--offer` 指定。字幕查询改用 `--kind subtitles --locale zh-Hans`，可用 `--index` 指定已有的字幕发布索引。
 - `install` 使用相同参数。单库安装可传入检查返回的 `--selection`；安装前重新计算，若基线、目标或下载项变更则拒绝应用旧选择。识别库安装必须指定一个资源 ID。对多资源字幕更新，每个资源独立提交。
-- `rollback --kind recognition --resource <id>` 恢复上一个已校验的版本，同时保留其它库及当前的启停和优先级设置。字幕补丁失败时回滚 SQLite 事务，再尝试已发布的同目标完整字幕库；字幕没有面向用户的成功安装后撤回接口。字幕修复可以显式使用 `--force-full`。
+- 指纹更新成功后删除旧文件；失败或中断时从临时备份恢复。字幕补丁失败时回滚 SQLite 事务，再尝试已发布的同目标完整字幕库；字幕没有面向用户的成功安装后撤回接口。字幕修复可以显式使用 `--force-full`。
 
 新版便携设置页用 `check-online --kind recognition` 刷新签名指纹公告，用 `queue --kind recognition --pick <id> <selection>` 安排用户确认的增量（可重复 `--pick`）。队列只保存已确认的选择，不修改资源。持有安装锁的启动器在播放器打开前调用 `apply-pending`，逐库复核选择、下载并安装；某库失败时继续使用该库原来的版本。此流程要求正在使用便携版根目录中的 `GameSub/resources.json`。
 
@@ -24,7 +24,7 @@ $gs = 'D:\Veyra\GameSub'
 | `current` / `newer` | 当前无需下载。`newer` 只用于可比较版本序号的字幕库。 |
 | `missing-audio` / `incompatible-audio` | 当前没有匹配的识别库；应先解决识别资源，再检查字幕。 |
 | `full-required` | 没有针对当前识别基线的差量。若公告有地址，返回 `full_url`，交由用户安装现有完整库。 |
-| `patch` / `baseline` / `rolled-back` | 应用的方式和最终活跃修订；指纹条目可通过 `can_rollback` 判断是否有撤回点。 |
+| `patch` / `baseline` | 应用的方式和最终活跃修订。 |
 | `failed` / `different-tier` / `unpublished` | 此资源未应用；字幕错误可附带 `detail`。顶层 `status: error` 表示本次请求不能执行。 |
 
 ## 发布端
@@ -47,4 +47,4 @@ database.url                  : 可选，完整库或其安装说明的 HTTPS �
 
 `update_workflow` 负责下载方案、选择标记和更新锁，`update_assets` 负责 HTTPS、大小和 SHA-256。字幕和指纹写入以**识别清单所在目录**共享同一把锁；运行组件与数据放在不同目录时，也按当前真正读取的清单协调。每次写入前，字幕重新核对当前音频修订。
 
-字幕应用器以 SQLite 事务提交译文或切换经验证的完整字幕文件。指纹应用器先在版本目录恢复按轨数据、元数据、滤镜模板和内置字幕，再复用 `prepare_resources.rebuild_candidate()`；目标文件通过 SHA-256 后只原子切换清单。识别引擎仍读一份完整索引，旧识别版本保留用于回滚。
+字幕应用器以 SQLite 事务提交译文或切换经验证的完整字幕文件。指纹应用器先在版本目录恢复按轨数据、元数据、滤镜模板和内置字幕，再复用 `prepare_resources.rebuild_candidate()`。目标文件通过 SHA-256 校验后替换原文件，再原子切换清单。完成后删除临时备份，识别引擎始终读一份完整索引。

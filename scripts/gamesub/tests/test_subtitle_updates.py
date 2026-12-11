@@ -200,7 +200,7 @@ class SubtitleUpdater(unittest.TestCase):
             self.assertEqual(info['activation'], 'worker-paused')
             asset = info['resources']['radio']
             self.assertEqual(asset['method'], 'baseline')
-            self.assertFalse((self.root/'.resource-versions').exists())
+            self.assertFalse((self.root/'.updates').exists())
             with install_guard(self.root):
                 with self.assertRaisesRegex(ValueError, 'already running'):
                     data_update('install', 'subtitles', manifest, expected_selection=asset['selection'], **args)

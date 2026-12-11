@@ -1,6 +1,9 @@
 import hashlib
 import io
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -12,6 +15,7 @@ import numpy as np
 from gamesub import resource_updates as delta
 from gamesub.data_updates import data_update
 from gamesub.prepare_resources import HASHES
+from gamesub.update_workflow import CACHE_DIR, RECOGNITION_WORK
 
 
 class RecognitionUpdateTests(unittest.TestCase):
@@ -62,35 +66,92 @@ class RecognitionUpdateTests(unittest.TestCase):
     def build(self):
         return delta.build(self.base, self.target, self.package, 'police_unified')
 
-    def test_round_trip_preserves_other_libraries_and_bundles(self):
+    def test_sequential_updates_replace_original_files_without_version_directories(self):
         original = self.base.read_bytes()
         plan = self.build()
         with ZipFile(self.package) as archive:
             self.assertNotIn('blocks/index/data.packed.npy', archive.namelist())
             self.assertNotIn('blocks/metadata.sqlite', archive.namelist())
         root = self.base.parent
+        previous = delta.slots(json.loads(original)['resources'][1], root)
         self.assertEqual(delta.change(root, self.package)['mode'], 'patch')
-        _, new = delta.manifest(self.base)
-        row = new['resources'][1]
-        self.assertEqual(new['resources'][0], json.loads(original)['resources'][0])
-        self.assertEqual(row['subtitles']['zh-Hans'], row['subtitles']['default'])
-        self.assertEqual(row['police_metadata'], 'police/metadata.sqlite')
+        row = delta.manifest(self.base)[1]['resources'][1]
+        self.assertEqual(delta.manifest(self.base)[1]['resources'][0], json.loads(original)['resources'][0])
+        self.assertEqual(delta.slots(row, root), previous)
         self.assertFalse(row['enabled'])
-        delta.verify_files(delta.slots(row, root), plan['after'])
+        delta.verify_files(previous, plan['after'])
         self.assertEqual(delta.change(root, self.package)['mode'], 'current')
-        self.assertEqual(delta.change(root, resource='police_unified', rollback=True)['mode'], 'rolled-back')
-        self.assertEqual(self.base.read_bytes(), original)
-        self.assertEqual(delta.change(root, self.package)['mode'], 'patch')
-        new['resources'][0]['foo'] = 'changed after update'
-        row['enabled'] = True
-        self.base.write_bytes(delta.encode(new))
-        delta.change(root, resource='police_unified', rollback=True)
-        restored = json.loads(self.base.read_bytes())['resources']
-        self.assertEqual(restored[0]['foo'], 'changed after update')
-        self.assertTrue(restored[1]['enabled'])
-        self.assertEqual(restored[1]['revision'], 'old')
 
-    def test_reset_audio_can_be_added_replaced_removed_and_rolled_back(self):
+        third = self.make_resource('third', [0, 0, 1, 2], [9, 10])
+        next_package = self.root/'third.zip'
+        plan = delta.build(self.target, third, next_package, 'police_unified')
+        self.assertEqual(delta.change(root, next_package)['mode'], 'patch')
+        updated = delta.slots(delta.manifest(self.base)[1]['resources'][1], root)
+        self.assertEqual(updated, previous)
+        delta.verify_files(updated, plan['after'])
+        self.assertEqual(set((root/'police').iterdir()), set(previous.values()))
+        self.assertFalse((root/'.resource-versions').exists())
+        self.assertEqual({p.name for p in (root/CACHE_DIR).iterdir()}, {'update-lock.sqlite'})
+
+    def test_shared_asset_and_user_subtitles_are_not_overwritten(self):
+        _, doc = delta.manifest(self.base)
+        row = doc['resources'][1]
+        doc['resources'][0]['database'] = row['database']
+        self.base.write_bytes(delta.encode(doc))
+        original = self.base.parent/row['database']
+        before = original.read_bytes()
+        personal = self.base.parent/'languages/ko/radio.sqlite'
+        personal.parent.mkdir(parents=True)
+        personal.write_bytes(b'user subtitles')
+        self.build()
+        self.assertEqual(delta.change(self.base.parent, self.package)['mode'], 'patch')
+        _, updated = delta.manifest(self.base)
+        self.assertEqual(updated['resources'][0], doc['resources'][0])
+        self.assertNotEqual(updated['resources'][1]['database'], row['database'])
+        self.assertEqual(original.read_bytes(), before)
+        self.assertEqual(personal.read_bytes(), b'user subtitles')
+
+    def test_interrupted_replace_recovers_before_and_after_commit(self):
+        self.build()
+        root = self.base.parent
+        original = self.base.read_bytes()
+        inventory = delta.slots(json.loads(original)['resources'][1], root)
+        old = {name: path.read_bytes() for name, path in inventory.items()}
+        child = """
+import os, sys
+from pathlib import Path
+from gamesub import resource_updates as delta
+
+root, package, event = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+replace = os.replace
+def interrupt(source, dest):
+    replace(source, dest)
+    if ((event == 'before' and Path(source).parent.name == 'stage') or
+            (event == 'after' and dest == root/'resources.json')):
+        os._exit(38)
+os.replace = interrupt
+delta.change(root, package)
+"""
+        for event in ('before', 'after'):
+            with self.subTest(event=event):
+                proc = subprocess.run([sys.executable, '-B', '-c', child, str(root), str(self.package), event])
+                self.assertEqual(proc.returncode, 38)
+                work = root/CACHE_DIR/RECOGNITION_WORK
+                self.assertTrue((work/'journal.json').is_file())
+                from gamesub.resources import load_resources
+                with self.assertRaisesRegex(ValueError, 'must be recovered'):
+                    load_resources(self.base)
+                result = data_update('apply-pending', 'recognition', self.base, launcher_pid=os.getpid())
+                self.assertEqual(result['status'], 'recovered')
+                self.assertFalse(work.exists())
+                if event == 'before':
+                    self.assertEqual(self.base.read_bytes(), original)
+                    self.assertEqual({name: path.read_bytes() for name, path in inventory.items()}, old)
+                else:
+                    self.assertEqual(delta.manifest(self.base)[1]['resources'][1]['revision'], 'new')
+                    self.assertEqual(delta.change(root, self.package)['mode'], 'current')
+
+    def test_reset_audio_can_be_added_replaced_and_removed(self):
         for index, (old, new) in enumerate(((None, b'new'), (b'old', b'new'), (b'old', None))):
             with self.subTest(old=old, new=new):
                 manifests = (
@@ -103,7 +164,6 @@ class RecognitionUpdateTests(unittest.TestCase):
                         doc['resources'][1]['police_reset_audio'] = 'police/reset-audio.sqlite'
                         (manifest.parent/'police/reset-audio.sqlite').write_bytes(data)
                         manifest.write_bytes(delta.encode(doc))
-                original = base.read_bytes()
                 package = base.parent/'update.zip'
                 delta.build(base, target, package, 'police_unified')
                 self.assertEqual(delta.change(base.parent, package)['mode'], 'patch')
@@ -113,8 +173,9 @@ class RecognitionUpdateTests(unittest.TestCase):
                     self.assertIsNone(active)
                 else:
                     self.assertEqual((base.parent/active).read_bytes(), new)
-                delta.change(base.parent, resource='police_unified', rollback=True)
-                self.assertEqual(base.read_bytes(), original)
+                if new is None:
+                    self.assertFalse((base.parent/'police/reset-audio.sqlite').exists())
+                self.assertFalse((base.parent/CACHE_DIR/RECOGNITION_WORK).exists())
 
     def test_delta_rejects_a_timestamp_bound_target_but_can_leave_a_legacy_base(self):
         index = self.target.parent/'police/test.postings.index.json'
@@ -150,6 +211,23 @@ class RecognitionUpdateTests(unittest.TestCase):
         _, doc = delta.manifest(self.base)
         delta.verify_files(delta.slots(doc['resources'][1], self.base.parent), plan['after'])
 
+    def test_existing_directory_bundle_keeps_its_directory(self):
+        for spec in (self.base, self.target):
+            _, doc = delta.manifest(spec)
+            row = doc['resources'][1]
+            files = delta.slots(row, spec.parent)
+            bundle = spec.parent/'police/postings'
+            bundle.mkdir()
+            for name in delta.POSTING_FILES:
+                files[f'index/{name}'].rename(bundle/name)
+            row['index'] = 'police/postings'
+            spec.write_bytes(delta.encode(doc))
+        plan = self.build()
+        self.assertEqual(delta.change(self.base.parent, self.package)['mode'], 'patch')
+        row = delta.manifest(self.base)[1]['resources'][1]
+        self.assertEqual(row['index'], 'police/postings')
+        delta.verify_files(delta.slots(row, self.base.parent), plan['after'])
+
     def test_wrong_base_and_interrupted_preparation_leave_manifest(self):
         self.build()
         root = self.base.parent
@@ -173,9 +251,9 @@ class RecognitionUpdateTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'checksum differs: index/packed'):
             delta.change(self.base.parent, self.package)
         self.assertEqual(self.base.read_bytes(), original)
-        self.assertFalse((self.base.parent/delta.VERSION_DIR/'police_unified'/'new').exists())
+        self.assertFalse((self.base.parent/CACHE_DIR/RECOGNITION_WORK).exists())
 
-    def test_future_recognition_catalog_check_install_and_rollback(self):
+    def test_future_recognition_catalog_check_and_install(self):
         self.build()
         payload = self.package.read_bytes()
         install = self.root/'player'
@@ -196,7 +274,7 @@ class RecognitionUpdateTests(unittest.TestCase):
             state = data_update('check', 'recognition', self.base, install_root=install)
             self.assertEqual(state['api'], 1)
             self.assertEqual(state['activation'], 'player-closed')
-            self.assertFalse((self.base.parent/delta.VERSION_DIR).exists())
+            self.assertFalse((self.base.parent/CACHE_DIR).exists())
             opener.assert_not_called()
             self.assertEqual(state['resources']['npc']['mode'], 'full-required')
             self.assertEqual(state['resources']['npc']['full_url'], 'https://example.com/full')
@@ -209,13 +287,10 @@ class RecognitionUpdateTests(unittest.TestCase):
             signed['database']['resource_deltas'] = [asset]
             opener.return_value.open.return_value = io.BytesIO(payload)
             result = data_update('install', 'recognition', self.base, expected_selection=chosen, **args)
-            self.assertTrue(result['resources']['police_unified']['can_rollback'])
+            self.assertEqual(result['resources']['police_unified']['mode'], 'patch')
             after = data_update('check', 'recognition', self.base, **args)['resources']['police_unified']
             self.assertEqual(after['mode'], 'current')
-            self.assertTrue(after['can_rollback'])
-            result = data_update('rollback', 'recognition', self.base, **args)['resources']['police_unified']
-            self.assertEqual(result['revision'], 'old')
-            self.assertFalse(result['can_rollback'])
+            self.assertFalse((self.base.parent/CACHE_DIR/RECOGNITION_WORK).exists())
 
     def test_selected_cached_offer_uses_shared_hash_verification(self):
         self.build()

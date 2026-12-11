@@ -20,7 +20,7 @@ $root = 'D:\Veyra\GameSub'
 
 若新版库有提供增量资产的签名组件公告，使用「检查字幕更新」刷新现有公告缓存，然后退出软件。将上面命令的 `--package` / `--sha256` 换成 `--offer 'D:\Veyra\GameSub\.updates\offer.json' --resource police_unified`，工具会核对签名、选择精确匹配的基线并下载。界面里的资源公告继续打开发布方的更新说明；没有公告也能用本地 ZIP。
 
-撤回最近一次更新：双击同一个更新包的 `Rollback.cmd`，或运行 `update-recognition --install-root $root --rollback --resource police_unified`。工具只切换指定库，保留当前启停和优先级设置。新、旧版本文件都保留在本机，以便回滚和重试。基线不符、准备未完成、磁盘不足或校验失败时，原清单仍然生效；没有匹配的增量时安装该版本的完整库。
+更新器先在临时目录重建并校验新版，再原地替换指纹资源并切换清单。成功后删除备份；不会保留可撤回的旧版本目录。中途退出时，下次从根目录的 `Veyra.exe` 启动会先完成恢复。对于手动包，也可以重新运行 `Apply.cmd` 恢复后重试。更新仍需空间暂存新版；失败时恢复原库，没有精确匹配的增量时安装对应完整库。
 
 ## 生成与验收
 
@@ -33,4 +33,4 @@ python scripts/gamesub/package_resource_installer.py --delta police-delta.zip `
 
 输入是两份**已经展开**的完整资源清单。生成器按资源字段配对文件，因此安装路径可以是旧版平铺、`recognition/` 或版本目录；基线仍以文件内容和修订号精确匹配。SQLite、按轨索引和复核模板传输相同偏移下发生变化的块，文件增删和长度变化也由新版清单定义。具有按轨索引的库使用首次准备流程的 `rebuild_candidate()` 重建候选倒排，无需下载候选数组；其它紧凑库仍可按文件块差量更新，下载体积取决于文件改动范围。追捕结束声音识别库（`police_reset_audio`）的新增、替换和删除也会随清单更新。增量目标的 compact 索引必须用内容哈希或资源修订号绑定；如果目标仍按文件修改时间绑定，先重新构建索引再打包。改变识别后端或没有支持的资源布局时，分发完整库。
 
-发布前，在实际基线上安装、回滚并确认识别回放；安装器会逐个校验旧库和目标文件的 SHA-256，只在校验通过后切换 `resources.json`。可用生成器输出的 `resource`、`base`、`target`、`filename`、`bytes`、`sha256`，加 HTTPS 的 `url` 后放入现有组件签名公告的 `database.resource_deltas`；`database.revisions` 需列出目标修订。公告的 `database.url` 可指向本地安装包的说明或完整库。首次安装继续使用原有紧凑资源包。
+发布前，用实际基线验证安装、安装中断恢复和识别回放；安装器校验目标文件的 SHA-256 后才替换原文件。可用生成器输出的 `resource`、`base`、`target`、`filename`、`bytes`、`sha256`，加 HTTPS 的 `url` 后放入现有组件签名公告的 `database.resource_deltas`；`database.revisions` 需列出目标修订。公告的 `database.url` 可指向本地安装包的说明或完整库。首次安装继续使用原有紧凑资源包。

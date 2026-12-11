@@ -19,7 +19,7 @@ if not exist "%ROOT%\GameSub\runtime\python.exe" (
   if "%~1"=="" pause
   exit /b 1
 )
-"%ROOT%\GameSub\runtime\python.exe" -I -B "%~dp0resource-install.py" {mode} "%ROOT%\GameSub"
+"%ROOT%\GameSub\runtime\python.exe" -I -B "%~dp0resource-install.py" "%ROOT%\GameSub"
 set "RESULT=%ERRORLEVEL%"
 if "%~1"=="" pause
 exit /b %RESULT%
@@ -32,12 +32,7 @@ root = Path(__file__).resolve().parent
 sys.path.insert(0, str(root))
 from delta_tool.resource_updates import main
 
-args = ['--install-root', sys.argv[2]]
-if sys.argv[1] == 'apply':
-    args += ['--package', str(root / 'recognition-delta.zip'), '--sha256', {sha!r}]
-else:
-    args += ['--rollback', '--resource', {resource!r}]
-main(args)
+main(['--install-root', sys.argv[1], '--package', str(root / 'recognition-delta.zip'), '--sha256', {sha!r}])
 """
 
 MODULES = ('prepare_resources.py', 'resource_files.py', 'resource_updates.py', 'update_assets.py',
@@ -46,12 +41,11 @@ MODULES = ('prepare_resources.py', 'resource_files.py', 'resource_updates.py', '
 
 def wrap(delta, output, readme):
     with ZipFile(delta) as package:
-        plan = resource_updates.load_plan(package)
+        resource_updates.load_plan(package)
     checksum = file_spec(delta)['sha256']
     with ZipFile(output, 'x', compression=ZIP_DEFLATED, compresslevel=6) as archive:
-        for name, mode in (('Apply.cmd', 'apply'), ('Rollback.cmd', 'rollback')):
-            archive.writestr(name, LAUNCHER.format(mode=mode).replace('\n', '\r\n'))
-        archive.writestr('resource-install.py', BOOTSTRAP.format(sha=checksum, resource=plan['resource']))
+        archive.writestr('Apply.cmd', LAUNCHER.replace('\n', '\r\n'))
+        archive.writestr('resource-install.py', BOOTSTRAP.format(sha=checksum))
         archive.writestr('delta_tool/__init__.py', '')
         archive.write(ROOT.parents[1]/'LICENSE', 'LICENSE')
         for name in MODULES:

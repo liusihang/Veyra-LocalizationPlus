@@ -5,7 +5,7 @@ import sys
 from . import resource_updates as recognition
 from .update_assets import DIGEST, matches, need
 from .update_manager import check, json_file, path_in, write_json
-from .update_workflow import assert_selection
+from .update_workflow import RECOGNITION_WORK, assert_selection
 
 PENDING = 'recognition-pending.json'
 
@@ -55,6 +55,11 @@ def queue(root, resources, pairs):
 def apply_pending(root, resources, launcher_pid):
     cache = paths(root, resources)
     pending = path_in(cache, PENDING)
+    work = cache/RECOGNITION_WORK
+    if recognition.exists(work):
+        recognition.recover(root, launcher_pid=launcher_pid)
+        pending.unlink(missing_ok=True)
+        return dict(status='recovered')
     if not pending.exists():
         return dict(status='none')
     recognition.require_closed(launcher_pid=launcher_pid)
