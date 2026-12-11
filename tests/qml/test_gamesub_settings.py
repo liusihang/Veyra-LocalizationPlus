@@ -45,6 +45,54 @@ class MockUpdates(QObject):
     def latestVersion(self): return ''
 
 
+class MockGameSubUpdates(QObject):
+    changed = Signal()
+
+    def __init__(self, bridge, active):
+        super().__init__(bridge)
+        self.bridge = bridge
+        self.active = active
+        self.calls = []
+        self.result = {}
+        self.languages = []
+        self.installing = False
+
+    @Property(bool, constant=True)
+    def available(self): return self.active
+    @Property(bool, constant=True)
+    def subtitleAvailable(self): return self.active
+    @Property(bool, constant=True)
+    def pending(self): return False
+    @Property(bool, notify=changed)
+    def busy(self): return self.installing
+    @Property(int, constant=True)
+    def plugin(self): return 0
+    @Property('QVariantMap', constant=True)
+    def database(self): return {}
+    @Property('QVariantMap', notify=changed)
+    def subtitleResult(self): return self.result
+    @Property('QVariantList', notify=changed)
+    def publishedLanguages(self): return self.languages
+    @Property(bool, notify=changed)
+    def subtitleInstalling(self): return self.installing
+    @Property(str, notify=changed)
+    def subtitleLanguage(self):
+        language = self.bridge.gameSubLanguage
+        return 'zh-Hans' if language == 'auto' else language
+
+    @Slot()
+    def checkSubtitles(self):
+        self.calls.append(('subtitles', self.subtitleLanguage))
+
+    @Slot()
+    def installSubtitles(self):
+        self.calls.append(('install', self.subtitleLanguage))
+
+    @Slot(bool)
+    def check(self, manual):
+        self.calls.append(('component', manual))
+
+
 class SettingsBridge(QObject):
     preferencesChanged = Signal()
     hudConfigChanged = Signal()
@@ -54,7 +102,7 @@ class SettingsBridge(QObject):
     stateChanged = Signal()
     gameSubAvailableLanguagesChanged = Signal()
 
-    def __init__(self):
+    def __init__(self, test_updates=False):
         super().__init__()
         self._prefs = {}
         self._enabled = True
@@ -67,6 +115,7 @@ class SettingsBridge(QObject):
         self.pack_reloads = 0
         self._npc_mode = 0
         self._updates = MockUpdates(self)
+        self._game_sub_updates = MockGameSubUpdates(self, test_updates)
         self.opened_directories = 0
 
     @Property('QVariantMap', notify=preferencesChanged)
@@ -75,10 +124,9 @@ class SettingsBridge(QObject):
     @Property('QVariantMap', notify=hudConfigChanged)
     def gameSubHudConfig(self): return self.hud_config
 
-    @Property('QVariantMap', constant=True)
+    @Property(QObject, constant=True)
     def gameSubUpdates(self):
-        return dict(available=False, pending=False, busy=False, plugin=0,
-                    database=dict(version='', notes='', url=''))
+        return self._game_sub_updates
 
     @Property(str, constant=True)
     def gpuPriorityMode(self): return 'auto'
@@ -291,10 +339,11 @@ class SettingsBridge(QObject):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out-dir', type=Path, required=True)
+    parser.add_argument('--updates-only', action='store_true')
     args = parser.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     app = QGuiApplication(sys.argv)
-    bridge = SettingsBridge()
+    bridge = SettingsBridge(test_updates=args.updates_only)
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty('veyra', bridge)
     warnings = []
@@ -337,13 +386,52 @@ Window {
 
     # 1. Verify top-level menu entry exists and navigates to sec-gamesub.
     sections = val(page, 'sections')
-    check('top-level nav contains gamesub', any(s.get('id') == 'gamesub' and s.get('label') == '游戏字幕增强' for s in sections))
+    check('top-level nav contains gamesub', any(s.get('id') == 'gamesub' and s.get('label') == 'LocalizationPlus' for s in sections))
     nav = win.findChild(QQuickItem, 'settings-navigation')
-    nav_label = next(item for item in descendants(nav) if val(item, 'text') == '游戏字幕增强')
+    nav_label = next(item for item in descendants(nav) if val(item, 'text') == 'LocalizationPlus')
     click_item(nav_label)
     check('clicking top-level nav activates gamesub section', val(page, 'section') == 'gamesub')
     sec = win.findChild(QQuickItem, 'sec-gamesub')
     check('gamesub section is visible', sec is not None and sec.isVisible())
+
+    if args.updates_only:
+        updates = bridge.gameSubUpdates
+        row = sec.findChild(QQuickItem, 'gamesub-subtitle-update-row')
+        subtitle = row.findChild(QQuickItem, 'check-gamesub-subtitle-updates')
+        install = row.findChild(QQuickItem, 'install-gamesub-subtitle-updates')
+        component = sec.findChild(QQuickItem, 'check-gamesub-component-updates')
+        picker = sec.findChild(QQuickItem, 'set-gamesub-language-pack')
+        subtitle.clicked.emit()
+        check('auto checks the resolved language', updates.calls[-1] == ('subtitles', 'zh-Hans'))
+        updates.result = {'status': 'unpublished'}
+        updates.languages = [{'id': 'es-419', 'label': 'Español (Latinoamérica)'}]
+        updates.changed.emit()
+        settle()
+        check('published pack is selectable', any(item['id'] == 'es-419' for item in val(picker, 'options')))
+        check('unpublished message and no install', '该语言尚未发布' in val(row, 'hint') and not install.isVisible())
+        picker.picked.emit('es-419')
+        updates.result = {}
+        updates.changed.emit()
+        settle()
+        subtitle.clicked.emit()
+        check('explicit selection overrides interface language', updates.calls[-1] == ('subtitles', 'es-419'))
+        check('shows the selected language', 'Español (Latinoamérica)' in val(row, 'hint'))
+        updates.result = {'status': 'ok', 'resources': {'radio': {'mode': 'available'},
+                                                        'police_unified': {'mode': 'incompatible-audio'}}}
+        updates.changed.emit()
+        settle()
+        check('mixed offer is actionable', install.isVisible() and '语音识别库' in val(row, 'hint'))
+        install.clicked.emit()
+        check('installs only selected language', updates.calls[-1] == ('install', 'es-419'))
+        component.clicked.emit()
+        check('component action uses separate check', updates.calls[-1] == ('component', True))
+        updates.installing = True
+        updates.changed.emit()
+        settle()
+        check('busy install disables language picker and update buttons',
+              not picker.isEnabled() and not subtitle.isEnabled() and not component.isEnabled())
+        print(f'{len(checks)} settings update checks passed (Qt {qVersion()})')
+        return
 
     # 2. Verify all 4 independent switches + master switch + all separated styles are present inside sec-gamesub.
     expected_controls = [

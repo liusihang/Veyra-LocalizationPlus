@@ -123,7 +123,7 @@ def collect():
     cpp = list((ROOT / 'src/ui').rglob('*.cpp')) + list((ROOT / 'apps/veyra-qml').glob('*.cpp'))
     # The bridge's private state/default strings moved out of its translation
     # unit. Keep collecting exactly that source alongside its domain modules.
-    cpp += [ROOT / 'src/ui/QmlPlayerBridge_p.h']
+    cpp += [ROOT / 'src/ui/QmlPlayerBridge_p.h', ROOT / 'src/ui/GameSubUpdates.h']
     # The live status words (正常 / 输出未达标 / ...) come from this header and
     # are shown through uiText() in the status bar.
     cpp += [ROOT / 'apps/veyra/ui/LiveStatusHistory.h']

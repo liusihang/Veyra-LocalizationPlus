@@ -139,6 +139,18 @@ struct GameSubController::Impl {
         setStatus(q.tr("正在加载字幕资源…"));
     }
 
+    void pauseForSubtitleUpdate(bool value) {
+        if (subtitleUpdatePaused == value) return;
+        subtitleUpdatePaused = value;
+        if (value) {
+            detachTap();
+            resetStream();
+            stopWorker();
+        }
+        if (stopping || enabled) timer.start();
+        if (!value && enabled) setStatus(q.tr("正在加载字幕资源…"));
+    }
+
     void setNpcMode(int value) {
         const int mode = value == 1 ? 1 : 0;
         if (npcMode == mode) return;
@@ -176,7 +188,7 @@ struct GameSubController::Impl {
         const auto config = root.absoluteFilePath(QStringLiteral("engine.json"));
         QStringList missing;
         if (QFileInfo::exists(root.filePath(QStringLiteral(".updates/transaction.json"))))
-            missing << q.tr("GameSub 更新尚未恢复，请重启 Veyra");
+            missing << q.tr("LocalizationPlus 更新尚未恢复，请重启 Veyra");
         if (!QFileInfo(python).isFile())
             missing << q.tr("缺少字幕运行时（GameSub/runtime/python.exe）");
         if (!multiResource && database.isEmpty())
@@ -496,7 +508,7 @@ struct GameSubController::Impl {
                 return;
             }
         }
-        if (!enabled || failed) {
+        if (!enabled || failed || subtitleUpdatePaused) {
             timer.stop();
             return;
         }
@@ -780,6 +792,7 @@ struct GameSubController::Impl {
     qint64 policeClockMs = 0;
     GameSubSource captionKind = GameSubSource::Unknown;
     bool enabled = false, active = false, ready = false, stopping = false, failed = false;
+    bool subtitleUpdatePaused = false;
     QString language = QStringLiteral("zh-Hans");
     bool resetPending = true, keepCaptionAcrossGap = false, keepMusicAcrossGap = false;
     bool configPending = true;
@@ -810,6 +823,14 @@ GameSubController::~GameSubController() = default;
 void GameSubController::setEnabled(bool enabled) { impl_->setEnabled(enabled); }
 void GameSubController::setLanguage(QString language) { impl_->setLanguage(std::move(language)); }
 QString GameSubController::language() const { return impl_->language; }
+QString GameSubController::resourceManifest() const {
+    return QString::fromStdWString(impl_->currentPaths().resources.wstring());
+}
+QString GameSubController::runtimeDirectory() const {
+    return QString::fromStdWString(impl_->currentPaths().runtimeRoot.wstring());
+}
+void GameSubController::pauseForSubtitleUpdate(bool pause) { impl_->pauseForSubtitleUpdate(pause); }
+bool GameSubController::subtitleWorkerStopped() const { return impl_->process.state() == QProcess::NotRunning; }
 QVariantList GameSubController::availableLanguages() const {
     const auto player = Impl::playerDir();
     const auto portableRoot = portable::rootFromVersionDirectory(player);

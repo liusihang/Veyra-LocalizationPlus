@@ -4,6 +4,7 @@
 #include "../GameSubController.h"
 #include "../GameSubDatabase.h"
 #include "../GameSubPaths.h"
+#include "../GameSubUpdates.h"
 #include "../GameSubSubtitlePolicy.h"
 #include <QColor>
 #include <QCoreApplication>
@@ -329,6 +330,7 @@ void QmlPlayerBridge::updateGameSubLanguages(bool forceRestart) {
         }
     }
     if (forceRestart || effective != gameSub_->language()) gameSub_->setLanguage(effective);
+    static_cast<GameSubUpdates*>(gameSubUpdates_)->setSubtitleLanguage(effective);
 }
 
 int QmlPlayerBridge::gameSubNpcMode() const { return impl_->prefInt("gameSubNpcMode", 1) == 1 ? 1 : 0; }

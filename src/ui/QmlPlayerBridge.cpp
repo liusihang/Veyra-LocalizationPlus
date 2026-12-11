@@ -68,7 +68,8 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
         });
     }
     liveTranslation_ = new LiveTranslation(QString::fromStdWString(impl_->dataDir.wstring()), this);
-    auto* gameSubUpdates = new GameSubUpdates(this);
+    gameSub_ = new GameSubController(this);
+    auto* gameSubUpdates = new GameSubUpdates(*gameSub_, this);
     gameSubUpdates_ = gameSubUpdates;
     connect(gameSubUpdates, &GameSubUpdates::notice, this, &QmlPlayerBridge::notice);
     connect(gameSubUpdates, &GameSubUpdates::changed, this, [this, gameSubUpdates] {
@@ -77,7 +78,8 @@ QmlPlayerBridge::QmlPlayerBridge(engine::EngineController& engine, std::filesyst
             emit gameSubChanged();
         }
     });
-    gameSub_ = new GameSubController(this);
+    connect(gameSubUpdates, &GameSubUpdates::subtitlesInstalled,
+            this, &QmlPlayerBridge::refreshGameSubLanguages);
     connect(gameSub_, &GameSubController::changed, this, [this] {
         drawSubtitleOverlay();
         emit gameSubChanged();

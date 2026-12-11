@@ -70,7 +70,7 @@ VPage {
         { id: "play",   label: qsTr("播放与解码"), icon: "play" },
         { id: "record", label: qsTr("录制与摄像机"), icon: "video" },
         { id: "sub",    label: qsTr("字幕与翻译"), icon: "type" },
-        { id: "gamesub", label: qsTr("游戏字幕增强"), icon: "cc" },
+        { id: "gamesub", label: "LocalizationPlus", icon: "cc" },
         { id: "audio",  label: qsTr("音频"), icon: "vol" },
         { id: "perf",   label: qsTr("性能与诊断"), icon: "gauge" },
         { id: "compat", label: qsTr("兼容"), icon: "monitor" },
@@ -750,7 +750,7 @@ VPage {
                             }
                         }
                         VRow {
-                            label: qsTr("录制时包含 GameSub HUD")
+                            label: qsTr("录制时包含 LocalizationPlus HUD")
                             hint: qsTr("将增强字幕、歌词和 HUD 写入手动录制的 MP4，下次录制时生效")
                             VSwitch {
                                 objectName: "set-rec-gamesub-hud"
@@ -981,7 +981,7 @@ VPage {
                     readonly property bool customHudAvailable: veyra.gameSubHudConfig?.version === 1
                     readonly property bool customHudRequested: Number(veyra.preferences.gameSubCustomHudEnabled ?? 0) === 1
                     readonly property bool customHudActive: customHudAvailable && customHudRequested
-                    VH1 { text: qsTr("游戏字幕增强") }
+                    VH1 { text: "LocalizationPlus" }
                     Text {
                         text: qsTr("实时监听游戏音频，为原本缺少字幕的电台播客、音乐歌词、街头路人对话和警用电台补充字幕与战术 HUD。4 类字幕可独立开关并分别调整样式。")
                         color: Theme.t2
@@ -995,7 +995,7 @@ VPage {
                         objectName: "gamesub-general-group"
                         VRow {
                             objectName: "gamesub-status-row"
-                            label: qsTr("启用游戏字幕增强")
+                            label: qsTr("启用 LocalizationPlus")
                             hint: veyra.gameSubStatus || qsTr("总开关。开启后自动加载字幕库并监听游戏音频；关闭后完全停止后台识别，不占用性能。")
                             hintColor: veyra.gameSubStatus ? Theme.t2 : Theme.t3
                             hintBelow: hint.includes("\n")
@@ -1021,7 +1021,7 @@ VPage {
                         VRow {
                             objectName: "gamesub-hdr-brightness-row"
                             label: qsTr("HDR 输出字幕亮度")
-                            hint: qsTr("仅在 HDR 输出时调整 GameSub 字幕和 HUD 的亮度。")
+                            hint: qsTr("仅在 HDR 输出时调整 LocalizationPlus 字幕和 HUD 的亮度。")
                             VSelect {
                                 objectName: "set-gamesub-hdr-brightness"
                                 implicitWidth: 190
@@ -1083,7 +1083,7 @@ VPage {
                             label: qsTr("电台/播客字幕库目录")
                             hint: veyra.gameSubDatabaseName.length > 0
                                 ? qsTr("当前字幕库：%1（替换或放入新版数据库可覆盖内置库）").arg(veyra.gameSubDatabaseName)
-                                : qsTr("未找到字幕库文件；请检查 GameSub 目录")
+                                : qsTr("未找到字幕库文件；请检查资源目录")
                             VButton {
                                 objectName: "set-gamesub-open-dir"
                                 ghost: true
@@ -1094,17 +1094,23 @@ VPage {
                         VRow {
                             objectName: "gamesub-language-pack-row"
                             label: qsTr("字幕语言包")
-                            hint: qsTr("用「打开目录」找到 GameSub，把语言包 ZIP 解压到 languages 文件夹，再点刷新。")
+                            hint: qsTr("也可手动把语言包 ZIP 解压到资源目录的 languages 文件夹，再点刷新。")
                             RowLayout {
                                 spacing: 8
                                 VSelect {
+                                    id: subtitlePackSelect
                                     objectName: "set-gamesub-language-pack"
+                                    enabled: !veyra.gameSubUpdates.subtitleInstalling
                                     implicitWidth: 200
                                     readonly property string language: veyra.gameSubLanguage ?? "auto"
                                     options: {
                                         const choices = [{ id: "auto", label: qsTr("自动（跟随界面）") }]
                                         for (const pack of (veyra.gameSubAvailableLanguages ?? []))
                                             choices.push(pack)
+                                        for (const pack of (veyra.gameSubUpdates.publishedLanguages ?? [])) {
+                                            if (!choices.some(o => o.id.toLowerCase() === pack.id.toLowerCase()))
+                                                choices.push(pack)
+                                        }
                                         if (!choices.some(o => o.id.toLowerCase() === language.toLowerCase()))
                                             choices.push({ id: language, label: language })
                                         return choices
@@ -1121,24 +1127,95 @@ VPage {
                             }
                         }
                     }
-                    VEyebrow { text: qsTr("独立更新"); Layout.topMargin: 4 }
+                    VEyebrow {
+                        text: qsTr("LocalizationPlus 更新")
+                        Layout.topMargin: 4
+                        visible: updateGroup.visible
+                    }
                     VGroup {
-                        visible: veyra.gameSubUpdates.available
+                        id: updateGroup
+                        visible: veyra.gameSubUpdates.available || veyra.gameSubUpdates.subtitleAvailable
                         VRow {
-                            label: qsTr("本地化增强插件")
-                            hint: veyra.gameSubUpdates.pending ? qsTr("更新已下载，下次启动生效")
-                                : veyra.gameSubUpdates.plugin > 0 ? qsTr("有可用更新")
-                                : qsTr("与 Veyra 主程序分开更新")
-                            VButton {
-                                text: veyra.gameSubUpdates.busy ? qsTr("处理中…")
-                                    : veyra.gameSubUpdates.plugin > 0 ? qsTr("下载更新") : qsTr("检查更新")
-                                enabled: !veyra.gameSubUpdates.busy && !veyra.gameSubUpdates.pending
-                                onClicked: veyra.gameSubUpdates.plugin > 0 ? veyra.gameSubUpdates.download()
-                                    : veyra.gameSubUpdates.check(true)
+                            id: subtitleUpdateRow
+                            objectName: "gamesub-subtitle-update-row"
+                            visible: veyra.gameSubUpdates.subtitleAvailable
+                            readonly property var result: veyra.gameSubUpdates.subtitleResult ?? ({})
+                            readonly property var modes: Object.values(result.resources ?? ({})).map(item => item.mode)
+                            readonly property int availableCount: modes.filter(mode => mode === "available").length
+                            readonly property string locale: veyra.gameSubUpdates.subtitleLanguage ?? ""
+                            readonly property string languageName: (subtitlePackSelect.options.find(
+                                option => option.id.toLowerCase() === locale.toLowerCase()) || {}).label || locale
+                            label: qsTr("字幕更新")
+                            hint: {
+                                const notes = [qsTr("当前字幕语言：%1").arg(languageName)]
+                                if (veyra.gameSubUpdates.subtitleInstalling)
+                                    notes.push(qsTr("正在安装字幕，完成后将恢复显示。"))
+                                else if (result.status === "checking")
+                                    notes.push(qsTr("处理中…"))
+                                else if (result.status === "legacy")
+                                    notes.push(qsTr("当前发布版尚不支持在线字幕更新。"))
+                                else if (result.status === "unpublished")
+                                    notes.push(qsTr("该语言尚未发布字幕包。"))
+                                else if (result.status === "error")
+                                    notes.push(qsTr("字幕更新未完成，请重试。"))
+                                else if (result.status === "ok") {
+                                    if (availableCount)
+                                        notes.push(qsTr("%1 项字幕资源可更新。").arg(availableCount))
+                                    if (modes.some(mode => mode === "patch" || mode === "baseline"))
+                                        notes.push(qsTr("已安装可用的字幕更新。"))
+                                    if (modes.some(mode => mode === "incompatible-audio" || mode === "missing-audio"))
+                                        notes.push(qsTr("部分字幕需要配套的语音识别库，请检查字幕组件更新。"))
+                                    if (modes.includes("different-tier"))
+                                        notes.push(qsTr("已安装社区版字幕，请手动更换。"))
+                                    if (modes.includes("failed"))
+                                        notes.push(qsTr("部分字幕更新未完成，请重试。"))
+                                    if (notes.length === 1)
+                                        notes.push(qsTr("当前语言的字幕已是最新。"))
+                                }
+                                return notes.join(" ")
+                            }
+                            RowLayout {
+                                spacing: 8
+                                VButton {
+                                    objectName: "check-gamesub-subtitle-updates"
+                                    text: qsTr("检查字幕更新")
+                                    enabled: !veyra.gameSubUpdates.busy && subtitleUpdateRow.locale.length > 0
+                                    onClicked: veyra.gameSubUpdates.checkSubtitles()
+                                }
+                                VButton {
+                                    objectName: "install-gamesub-subtitle-updates"
+                                    text: qsTr("下载并安装")
+                                    visible: subtitleUpdateRow.availableCount > 0
+                                    enabled: !veyra.gameSubUpdates.busy
+                                    onClicked: veyra.gameSubUpdates.installSubtitles()
+                                }
                             }
                         }
                         VRow {
-                            label: qsTr("更新源")
+                            visible: veyra.gameSubUpdates.available
+                            label: qsTr("字幕组件")
+                            hint: veyra.gameSubUpdates.pending ? qsTr("更新已下载，下次启动生效")
+                                : veyra.gameSubUpdates.plugin > 0 ? qsTr("有可用更新")
+                                : qsTr("与 Veyra 主程序分开更新")
+                            RowLayout {
+                                spacing: 8
+                                VButton {
+                                    objectName: "check-gamesub-component-updates"
+                                    text: qsTr("检查字幕组件更新")
+                                    enabled: !veyra.gameSubUpdates.busy
+                                    onClicked: veyra.gameSubUpdates.check(true)
+                                }
+                                VButton {
+                                    text: qsTr("下载更新")
+                                    visible: veyra.gameSubUpdates.plugin > 0
+                                    enabled: !veyra.gameSubUpdates.busy && !veyra.gameSubUpdates.pending
+                                    onClicked: veyra.gameSubUpdates.download()
+                                }
+                            }
+                        }
+                        VRow {
+                            visible: veyra.gameSubUpdates.available
+                            label: qsTr("组件更新源")
                             hint: qsTr("可修改下载地址及备用顺序")
                             VButton {
                                 text: qsTr("编辑配置")
@@ -1148,7 +1225,7 @@ VPage {
                         }
                         VRow {
                             visible: (veyra.gameSubUpdates.database.version || "").length > 0
-                            label: qsTr("字幕数据库有更新")
+                            label: qsTr("语音识别库有更新")
                             hint: veyra.gameSubUpdates.database.notes || ""
                             VButton {
                                 visible: (veyra.gameSubUpdates.database.url || "").length > 0

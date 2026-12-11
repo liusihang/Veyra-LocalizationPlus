@@ -12,6 +12,7 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 from zipfile import ZipFile
+from unittest.mock import patch
 
 from gamesub import subtitle_updates as updates
 
@@ -149,6 +150,42 @@ class SubtitleUpdater(unittest.TestCase):
             db.execute("UPDATE meta SET value='audio1' WHERE key='audio_revision'")
         self.assertEqual(updates.update(manifest, self.root/'install', 'ko', str(index))['radio']['mode'], 'baseline')
         self.assertEqual(select_rows(self.target)[0][4], '첫 문장')
+
+    def test_settings_check_is_language_scoped_read_only_and_supports_legacy_feed(self):
+        index = self.release / 'index.json'
+        write_json(index, dict(schema_version=1, packs=[]))
+        args = (self.root / 'resources.json', self.root / 'install', 'es-419', str(index))
+        self.assertEqual(updates.player_update(*args)['status'], 'legacy')
+        write_json(index, dict(schema_version=1, update_format=1, minimum_player_api=1,
+                               locales={'en': 'English', 'ko': '한국어'},
+                               packs=[self.row, dict(self.row, locale='en')]))
+        self.assertEqual(updates.player_update(*args)['status'], 'unpublished')
+        self.assertEqual(updates.player_update(*args)['locales'][1], {'id': 'ko', 'label': '한국어'})
+        self.assertFalse(self.target.exists())
+        args = (*args[:2], 'ko', args[3])
+        with patch.object(updates, 'audio_revisions', return_value={'radio': 'wrong'}):
+            self.assertEqual(updates.player_update(*args)['resources']['radio']['mode'],
+                             'incompatible-audio')
+        with patch.object(updates, 'audio_revisions', return_value={'radio': 'audio1'}):
+            with patch.object(updates, 'fetch', side_effect=AssertionError('check downloaded an asset')):
+                self.assertEqual(updates.player_update(*args)['resources']['radio']['mode'], 'available')
+                self.assertFalse(self.target.exists())
+                self.assertFalse((self.target.parent / '.subtitle-update-lock.sqlite').exists())
+            self.assertEqual(updates.player_update(*args, install=True)['resources']['radio']['mode'],
+                             'baseline')
+            self.assertEqual(updates.player_update(*args)['resources']['radio']['mode'], 'current')
+            self.assertFalse((self.root/'install/languages/en').exists())
+            before = select_rows(self.target)
+            self.make_baseline(2, '바뀐 문장')
+            self.patch(1, [dict(op='set_translation', cue_id='cue1', source_rev=1, text='바뀐 문장')])
+            write_json(index, dict(schema_version=1, update_format=1, minimum_player_api=1,
+                                   packs=[self.row]))
+            offer = updates.player_update(*args)['resources']['radio']
+            self.assertEqual(offer['bytes'], self.row['patches'][0]['bytes'])
+            self.assertEqual(select_rows(self.target), before)
+            self.assertEqual(updates.player_update(*args, install=True)['resources']['radio']['mode'],
+                             'patch')
+            self.assertEqual(select_rows(self.target)[0][4], '바뀐 문장')
 
     @unittest.skipUnless(os.environ.get('GAMESUB_TRANSLATIONS_REPO'), 'cross-repository checkout not supplied')
     def test_published_wire_contract(self):

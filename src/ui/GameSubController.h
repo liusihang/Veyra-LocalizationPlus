@@ -22,6 +22,10 @@ public:
     void setEnabled(bool enabled);
     void setLanguage(QString language);
     QString language() const;
+    QString resourceManifest() const;
+    QString runtimeDirectory() const;
+    void pauseForSubtitleUpdate(bool pause);
+    bool subtitleWorkerStopped() const;
     QVariantList availableLanguages() const;
     void setTraditionalChinese(bool traditionalChinese);
     void setSourceLabels(QString radioLabel, QString podcastLabel);

@@ -1,20 +1,21 @@
-# Install or update a GameSub subtitle pack
+# Install or update a LocalizationPlus subtitle pack
 
-Use a Veyra build that includes GameSub subtitle language selection. The
-recognition library and subtitle pack must target the same audio revision.
+In Veyra, open **Settings → LocalizationPlus** and choose a subtitle language.
+**Check subtitle updates** only checks that language. **Automatic** uses the
+same resolved language as the subtitle worker. Click **Download and install**
+to apply the available resources. LocalizationPlus pauses subtitle recognition
+while it updates SQLite files and resumes it afterwards.
 
-1. Extract the chosen language ZIP into `GameSub/languages/`. For example, the
-   police database should end up at
-   `GameSub/languages/zh-Hans/police_unified.sqlite`. Select the language in
-   Veyra's GameSub settings.
-2. For a subsequent update, close Veyra and any standalone GameSub worker.
-   Run the updater from the GameSub directory containing the runtime, then
-   reopen Veyra. The restarted worker reads the updated database with a fresh
-   subtitle cache. The updater never downloads recognition assets.
-3. If the installed audio version is incompatible, keep using the matching
-   old subtitle pack or separately update the recognition library. If a patch
-   is unavailable or corrupt, the updater downloads the full database for
-   that one resource. Use `--force-full` to request that recovery directly.
+**Check subtitle component updates** checks the shared plugin and any
+recognition library notice on the component update source. When subtitles
+require a newer speech recognition library, update that library first and
+check the selected language again. The first install uses one full SQLite
+file per matching resource. Later translation corrections can use small
+patches; if a patch fails, the updater tries that resource’s full baseline.
+
+The existing `GameSub/languages/` directory still accepts manual ZIP
+installations. For command-line installs, close Veyra and any standalone
+subtitle worker before updating.
 
 Example PowerShell commands, using the GameSub directory that actually owns
 your active `resources.json` and `languages` directory. In a versioned portable

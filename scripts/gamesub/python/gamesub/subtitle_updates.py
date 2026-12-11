@@ -65,7 +65,7 @@ class HttpsRedirects(HTTPRedirectHandler):
         return super().redirect_request(request, fp, code, msg, headers, newurl)
 
 
-def read_index(location):
+def read_index(location, *, allow_legacy=False):
     if location.startswith('https://'):
         secure_url(location)
         with build_opener(HttpsRedirects()).open(location, timeout=30) as response:
@@ -78,6 +78,9 @@ def read_index(location):
         parent = path.parent
     need(len(data) <= MAX_INDEX, 'subtitle index is too large')
     root = document(data)
+    if (allow_legacy and root.get('schema_version') == 1 and 'update_format' not in root
+            and isinstance(root.get('packs'), list)):
+        return root, parent
     need(root.get('schema_version') == 1 and root.get('update_format') == 1
          and integer(root.get('minimum_player_api')) and root['minimum_player_api'] <= API,
          'subtitle index requires a different updater API')
@@ -285,6 +288,29 @@ def install_baseline(path, row, parent, temp):
     candidate.replace(path)
 
 
+def resource_plan(target, row, *, force_full=False):
+    installed = {}
+    if target.is_file():
+        try:
+            with closing(open_db(target, 'ro')) as db:
+                installed = db_meta(db)
+        except sqlite3.Error:
+            pass  # A verified baseline can repair an unreadable database.
+    observed = current_revision(installed)
+    same_stream = all(installed.get(k) == v for k, v in (
+        ('resource_id', row['resource_id']), ('language', row['locale']), ('pack_tier', row['tier'])))
+    if installed.get('pack_tier') in TIERS and installed['pack_tier'] != row['tier']:
+        return {'mode': 'different-tier'}, []
+    if same_stream and observed and observed > row['resource_revision']:
+        return {'mode': 'newer', 'revision': observed}, []
+    revision = observed if compatible(installed, row) else None
+    chain = [row['baseline']] if force_full else plan(row, revision)
+    if not chain:
+        return {'mode': 'current', 'revision': revision}, []
+    return {'mode': 'available', 'revision': row['resource_revision'],
+            'bytes': sum(asset['bytes'] for asset in chain)}, chain
+
+
 def update_resource(root, row, parent, *, force_full=False):
     validate_row(row)
     root = Path(root).resolve()
@@ -296,24 +322,11 @@ def update_resource(root, row, parent, *, force_full=False):
     need(not lock.is_symlink(), 'invalid subtitle update lock path')
     with closing(sqlite3.connect(lock, timeout=2)) as guard, guard:
         guard.execute('BEGIN IMMEDIATE')
-        installed = None
-        if target.is_file():
-            try:
-                with closing(open_db(target, 'ro')) as db:
-                    installed = db_meta(db)
-            except sqlite3.Error:
-                pass  # A verified baseline can repair an unreadable database.
-        observed = current_revision(installed or {})
-        same_stream = installed and all(installed.get(k) == v for k, v in (
-            ('resource_id', row['resource_id']), ('language', row['locale']), ('pack_tier', row['tier'])))
-        if installed and installed.get('pack_tier') in TIERS and installed['pack_tier'] != row['tier']:
+        decision, chain = resource_plan(target, row, force_full=force_full)
+        if decision['mode'] == 'different-tier':
             raise ValueError('installed tier differs; remove the old tier before switching')
-        if same_stream and observed and observed > row['resource_revision']:
-            return {'mode': 'newer', 'revision': observed}
-        revision = observed if installed and compatible(installed, row) else None
-        chain = [row['baseline']] if force_full else plan(row, revision)
         if not chain:
-            return {'mode': 'current', 'revision': revision}
+            return decision
         recovered = None
         with TemporaryDirectory(prefix='.subtitle-update-', dir=target.parent) as directory:
             temp = Path(directory)
@@ -334,20 +347,37 @@ def update_resource(root, row, parent, *, force_full=False):
                 'bytes': row['baseline']['bytes'], **({'recovered_from': recovered} if recovered else {})}
 
 
-def update(resources_path, install_root, locale, location, tier='approved', rid=None, *, force_full=False):
-    from .resources import load_resources
-    index, parent = read_index(location)
-    resources = load_resources(resources_path, locale, issues=[])
-    resource_map = {}
-    for resource in resources:
-        try:
-            with closing(open_db(resource.database, 'ro')) as db:
-                meta = db_meta(db)
-                if meta.get('resource_id') == resource.id:
-                    resource_map[resource.id] = meta.get('audio_revision')
-        except sqlite3.Error:
-            # A broken, unrelated recognition library must not block other resources.
+def audio_revisions(resources_path, locale):
+    # Bind to the installed fingerprint database without importing the worker
+    # or opening indexes, templates, or subtitle fallbacks during a check.
+    manifest = Path(resources_path).resolve()
+    data = document(manifest.read_bytes())
+    need(data.get('version') == 1 and isinstance(data.get('resources'), list),
+         'invalid recognition resource manifest')
+    result = {}
+    for row in data['resources']:
+        if not isinstance(row, dict) or row.get('enabled', True) is not True:
             continue
+        resource = row.get('id')
+        database = row.get('database')
+        if isinstance(database, dict):
+            database = database.get(locale) or database.get('default')
+        if not matches(SAFE_ID, resource) or not isinstance(database, str) or not database:
+            continue
+        try:
+            with closing(open_db(manifest.parent / database, 'ro')) as db:
+                meta = db_meta(db)
+                if meta.get('resource_id') == resource and meta.get('audio_revision'):
+                    result[resource] = meta['audio_revision']
+        except (OSError, sqlite3.Error):
+            # One absent bank must not block updates for the other resources.
+            continue
+    return result
+
+
+def update(resources_path, install_root, locale, location, tier='approved', rid=None, *, force_full=False):
+    index, parent = read_index(location)
+    resource_map = audio_revisions(resources_path, locale)
     results = {}
     for row in index['packs']:
         name = row['resource_id']
@@ -359,3 +389,72 @@ def update(resources_path, install_root, locale, location, tier='approved', rid=
         results[name] = update_resource(Path(install_root).resolve(), row, parent, force_full=force_full)
     need(bool(results), 'no subtitle resource matches the requested locale and tier')
     return results
+
+
+def published_languages(index):
+    # The list advertises installation choices; resource checks still use only
+    # the exact selected locale, never default display fallbacks.
+    published = index.get('locales', {})
+    result = {}
+    for row in index['packs']:
+        if row['tier'] != 'approved':
+            continue
+        locale = row['locale']
+        label = published.get(locale) if isinstance(published, dict) else None
+        if not isinstance(label, str) or not label.strip():
+            label = row.get('native_name')
+        result[locale] = label.strip() if isinstance(label, str) and label.strip() else locale
+    return [{'id': locale, 'label': result[locale][:100]} for locale in sorted(result)]
+
+
+def player_update(resources_path, install_root, locale, location, *, install=False):
+    index, parent = read_index(location, allow_legacy=True)
+    if 'update_format' not in index:
+        return {'status': 'legacy'}
+    locales = published_languages(index)
+    rows = [row for row in index['packs'] if row['tier'] == 'approved'
+            and row['locale'].casefold() == locale.casefold()]
+    if not rows:
+        return {'status': 'unpublished', 'locales': locales}
+    bindings = audio_revisions(resources_path, locale)
+    root = Path(install_root).resolve()
+    results = {}
+    for row in rows:
+        name = row['resource_id']
+        if name not in bindings:
+            results[name] = {'mode': 'missing-audio'}
+        elif bindings[name] != row['audio_revision']:
+            results[name] = {'mode': 'incompatible-audio'}
+        else:
+            target = root / 'languages' / row['locale'] / (name + '.sqlite')
+            try:
+                need(target.resolve() == target.absolute(), 'subtitle installation must not traverse links')
+                decision, _ = resource_plan(target, row)
+                results[name] = (update_resource(root, row, parent) if install
+                                 and decision['mode'] == 'available' else decision)
+            except (OSError, EOFError, ValueError, sqlite3.Error) as exc:
+                results[name] = {'mode': 'failed', 'detail': str(exc)[:350]}
+    return {'status': 'ok', 'locales': locales, 'resources': results}
+
+
+def main():
+    import argparse
+    p = argparse.ArgumentParser(description='Check or install subtitles for Veyra’s selected language')
+    p.add_argument('command', choices=('check', 'install'))
+    p.add_argument('root', type=Path)
+    p.add_argument('locale')
+    p.add_argument('resources', type=Path)
+    p.add_argument('--index', default=DEFAULT_INDEX)
+    a = p.parse_args()
+    try:
+        need(matches(SAFE_LOCALE, a.locale), 'invalid subtitle language')
+        result = player_update(a.resources, a.root, a.locale, a.index, install=a.command == 'install')
+    except (OSError, EOFError, ValueError, sqlite3.Error) as exc:
+        print(json.dumps({'status': 'error', 'detail': str(exc)[:350]}), flush=True)
+        return 1
+    print(json.dumps(result), flush=True)
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
