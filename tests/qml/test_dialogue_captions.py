@@ -96,8 +96,8 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         check('actual QA font resolves to Microsoft YaHei UI', QFontInfo(QFont(value(caption, 'uiFont'))).family() == 'Microsoft YaHei UI')
     for line in lines('gameSubPrimaryLine')+lines('gameSubOriginalLine'):
         check('caption keeps regular weight', value(line, 'font').weight() == QFont.Normal)
-    check('NPC uses pale yellow only for its source prefix', value(caption, 'prefix') == '路人：'
-          and value(lines('gameSubPrimaryLine')[0], 'text') == '<font color="#F7E6A5">路人：</font>'+npc['translation']
+    check('NPC uses mint only for its source prefix', value(caption, 'prefix') == '路人：'
+          and value(lines('gameSubPrimaryLine')[0], 'text') == '<font color="#98F0D0">路人：</font>'+npc['translation']
           and value(lines('gameSubPrimaryLine')[0], 'color').name() == '#fafafa')
     check('NPC bilingual pair is retained', value(caption, 'primary') == npc['translation']
           and value(caption, 'secondary') == npc['original'] and len(lines('gameSubOriginalLine')) == 1)

@@ -20,6 +20,15 @@ Item {
     property rect topObstacle: Qt.rect(0, 0, 0, 0)
     // Match the font selected for the previous Windows subtitle edition.
     property string uiFont: "Microsoft YaHei UI"
+    // Korean subtitles use bundled SUIT Medium (OFL, fonts/OFL-SUIT.txt) narrowed to
+    // 93% with +2% tracking; other languages keep the face above unchanged.
+    FontLoader { id: suitMedium; source: "fonts/SUIT-Medium.ttf" }
+    readonly property bool koreanText: /[\u1100-\u11ff\u3130-\u318f\ua960-\ua97f\uac00-\ud7ff]/.test(primary + secondary)
+    readonly property bool suitFace: koreanText && suitMedium.status === FontLoader.Ready
+    readonly property string faceFamily: suitFace ? suitMedium.name : uiFont
+    readonly property int faceWeight: suitFace ? Font.Medium : Font.Normal
+    readonly property real stretch: suitFace ? 0.93 : 1
+    readonly property real tracking: suitFace ? 0.02 : 0
     focus: false
     activeFocusOnTab: false
     enabled: false
@@ -126,20 +135,27 @@ Item {
             spacing: 3*root.customScale
             CaptionText {
                 objectName: "gameSubPrimaryLine"
-                width: parent.width
+                // Lay out at width/stretch, then compress back to the band (Korean only).
+                width: parent.width/root.stretch
+                x: (parent.width-width)/2
+                transform: Scale { origin.x: (root.band.width/root.stretch)/2; xScale: root.stretch }
                 textFormat: Text.StyledText
-                text: (root.prefix ? '<font color="'+(root.caption.source === "npc" ? '#F7E6A5' : '#F38DBD')+'">'+root.escaped(root.prefix)+'</font>' : '') + root.escaped(root.primary)
+                // Speaker ink: NPC mint #98F0D0 (v1.1 v2), radio/podcast pink #F38DBD.
+                text: (root.prefix ? '<font color="'+(root.caption && root.caption.source === "npc" ? '#98F0D0' : '#F38DBD')+'">'+root.escaped(root.prefix)+'</font>' : '') + root.escaped(root.primary)
                 // Keep the colored source label on the foreground only.
                 outlineText: root.escaped(root.prefix + root.primary)
                 color: "#FAFAFA"
-                font.family: root.uiFont; font.pixelSize: root.fontPx
-                font.weight: Font.Normal
+                font.family: root.faceFamily; font.pixelSize: root.fontPx
+                font.weight: root.faceWeight
+                font.letterSpacing: root.fontPx*root.tracking
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap; maximumLineCount: root.primaryLines; elide: Text.ElideRight
             }
             CaptionText {
                 objectName: "gameSubOriginalLine"
-                width: parent.width
+                width: parent.width/root.stretch
+                x: (parent.width-width)/2
+                transform: Scale { origin.x: (root.band.width/root.stretch)/2; xScale: root.stretch }
                 visible: root.showSecondary
                 text: root.secondary
                 textFormat: Text.PlainText

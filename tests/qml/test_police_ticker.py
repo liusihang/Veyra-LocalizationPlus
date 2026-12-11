@@ -1,4 +1,5 @@
 """Render bounded dispatch/place tickers, independent fact fading and outfit columns."""
+import math
 import argparse
 import copy
 import json
@@ -97,11 +98,11 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
             apply(dict(visual=dict(state=visual, updatedAt=99)), short)
             headline = win.findChild(QObject,'policeVisualHeadline')
             header = headline.parentItem()
-            icon = next(x for x in descendants(header) if x.width() == 18 and x.height() == 18)
+            icon = win.findChild(QObject,'policeStatusBadge')
             age = win.findChild(QObject,'policeVisualAge')
             centre = panel.mapToScene(QPointF(0,panel.height()/2)).y()
             check(corner+' '+visual+' single-line card omits an empty divider', not divider.isVisible())
-            check(corner+' '+visual+' centres the icon, headline and age within the card',
+            check(corner+' '+visual+' centres the status badge, headline and age within the card',
                   all(abs(x.mapToScene(QPointF(0,x.height()/2)).y()-centre) <= .5 for x in (icon,headline,age)))
     hud.setProperty('position', 'topLeft')
     apply(base,short)
@@ -115,10 +116,11 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     check('headline timer tracks visual fact rather than newest unrelated report', val(ages[0], 'text') == '1秒前')
     units = visible('policeDeploymentChip')
     labels = visible('policeDeploymentLabel')
-    check('air and tactical units use equal widths on the same row',
-          len(units) == 2 and units[0].width() == units[1].width()
+    # v1.1 v2: each support label hugs its own text and the pair packs from the left with an 8px gap.
+    check('air and tactical units hug their labels on the same row, left-packed',
+          len(units) == 2 and all(abs(u.width()-(math.ceil(l.implicitWidth())+31)) <= 1 for u, l in zip(units, labels))
           and abs(units[0].mapToScene(QPointF()).y()-units[1].mapToScene(QPointF()).y()) < .01
-          and units[1].mapToScene(QPointF()).x() >= units[0].mapToScene(QPointF()).x()+units[0].width())
+          and abs(units[1].mapToScene(QPointF()).x()-(units[0].mapToScene(QPointF()).x()+units[0].width()+8)) <= 1)
     contents = visible('policeDeploymentContent')
     check('support icon and text groups are centred in their equal-width frames',
           all(abs(row.mapToScene(QPointF(row.width()/2,0)).x()
@@ -134,14 +136,18 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
               -armed.mapToScene(QPointF(0,val(armed,'baselineOffset'))).y()) < .75)
     rows = visible('policeAppearanceRow')
     garments = [next(x for x in descendants(row) if x.objectName() == 'policeClothingRow' and val(x,'partKey') == 'top') for row in rows]
-    check('a single garment is vertically centred next to a three-garment outfit',
-          abs(garments[0].mapToScene(QPointF()).y()-garments[1].mapToScene(QPointF()).y()) < .01)
+    # v1.1 v2: each person's garments stack from the top under its own appearance line.
+    first_rows = [min((x for x in descendants(row) if x.objectName() == 'policeClothingRow' and x.isVisible()),
+                      key=lambda x: x.mapToScene(QPointF()).y()) for row in rows]
+    check('each outfit starts at the top of its own garment area',
+          all(abs(x.y()) <= 1 for x in first_rows))
     check('no clothing colour dots introduced', not visible('policeClothingColorDot'))
     descriptions = visible('policeClothingDescription')
     check('clothing preserves reported type order',
           [val(x,'text') for x in descriptions] == ['棒球帽','战术背心','长裤','夹克'])
-    check('every suspect heading and garment is horizontally centred',
-          all(QQmlExpression(engine.rootContext(),x,'horizontalAlignment === Qt.AlignHCenter').evaluate()[0]
+    # v1.1 v2: names and garments are left-aligned; garments indent past the identity icon column.
+    check('every suspect name and garment is left-aligned',
+          all(QQmlExpression(engine.rootContext(),x,'horizontalAlignment === Qt.AlignLeft').evaluate()[0]
               for x in visible('policeAppearanceSubject')+descriptions))
     # A sparse outfit is centred across the same area, without blank anatomy
     # slots; one, two and three garments use equally spaced cell centres.
@@ -226,17 +232,17 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
     t = ticker()
     check('long status and caption respect their independent ceilings', card.width() == 300 and plate().width() == 500)
     units = visible('policeDeploymentChip')
-    check('support row fills both content edges at maximum card width',
+    # v1.1 v2: support labels pack from the content's left edge with an 8px gap and never overflow it.
+    check('support row starts at the content edge and stays inside it at maximum card width',
           units[0].mapToScene(QPointF()).x() == content.mapToScene(QPointF()).x()
-          and abs(units[-1].mapToScene(QPointF()).x()+units[-1].width()
-                  -content.mapToScene(QPointF()).x()-content.width()) < .01
-          and abs(units[1].x()-units[0].x()-units[0].width()-6) < .01)
+          and units[-1].mapToScene(QPointF()).x()+units[-1].width()
+              <= content.mapToScene(QPointF()).x()+content.width()+.01
+          and abs(units[1].x()-units[0].x()-units[0].width()-8) < .01)
     hud.setProperty('statusMaxWidth',299.)
     QTest.qWait(100)
     units = visible('policeDeploymentChip')
-    check('support edges stay justified at odd card widths with equal unit widths',
-          units[0].width() == units[1].width()
-          and abs(units[-1].x()+units[-1].width()-content.width()) < .01)
+    check('support labels stay left-packed inside odd card widths',
+          units[0].x() == 0 and units[-1].x()+units[-1].width() <= content.width()+.01)
     hud.setProperty('statusMaxWidth',300.)
     QTest.qWait(100)
     check('radio holds complete original text without summarization', val(t,'text') == long['text'])
@@ -339,8 +345,9 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
           and ticker().y()+ticker().height() < source.y()
           and val(ticker(),'text') == '注意 前方路口。'
           and val(source,'text') == 'Watch the junction. Keep clear of traffic.')
-    check('English is smaller than Chinese with matching centred text columns',
-          val(source,'font').pixelSize() == 14 < val(ticker(),'font').pixelSize() == 16
+    # v1.1 v2 radio type: line 13, English source 11, sharing one text column.
+    check('English is smaller than Chinese and shares the text column',
+          val(source,'font').pixelSize() == 11 < val(ticker(),'font').pixelSize() == 13
           and source.width() == ticker().width() and source.x() == ticker().x())
     chinese_font, english_font = (QFontInfo(val(line, 'font')) for line in (text_line, source_line))
     check('the rendered subtitle faces use the two bundled 500-weight fonts',
@@ -420,37 +427,24 @@ Window { width:1920; height:1080; visible:true; color:"transparent"
         sample = copy.deepcopy(base)
         sample['wantedStyle'] = dict(state=state,updatedAt=99)
         apply(sample,short)
-        frame = visible('policeStatusOutline')[0]
+        frame = win.findChild(QObject,'policeStatusOutline')
         color = val(frame,'strokeColor')
         check(state+' uses the wanted-star perimeter type',val(frame,'dashed') == dashed)
         check(state+' uses the wanted-star palette',
               (color.redF() > color.greenF()*2 if tone=='red' else
                abs(color.redF()-color.greenF()) < .01 and
                (color.redF() > .98 if tone=='white' else .55 < color.redF() < .65 if tone=='grey' else color.redF() < .3)))
+        # v1.1 v2: a flat 60% plate without outlines; the wanted state is the header badge colour.
+        badge = win.findChild(QObject,'policeStatusBadge')
+        expected = {'reported':'#8c74e0','responding':'#5fd6be','pursuit':'#e46c9c','visual_lost':'#9c6a82',
+                    'heat_known':'#ff3b4a','heat_unknown':'#ff8a4c','inactive':'#5a5f66'}[state]
+        check(state+' shows its wanted state as the header badge colour',
+              badge.isVisible() and val(badge,'color').name() == expected)
+        check(state+' draws no detail-card outline', not frame.isVisible())
+        caption_frame = win.findChild(QObject,'policeCaptionOutline')
+        check(state+' leaves the radio plate without an outline',
+              caption_frame is None or not caption_frame.isVisible() or val(caption_frame,'strokeColor').alphaF() == 0)
         image = win.grabWindow()
-        panel_rect = card.mapRectToScene(QRectF(0,0,card.width(),card.height()))
-        scale_x, scale_y = image.width()/win.width(), image.height()/win.height()
-
-        def sample_pixel(x, y):
-            return image.pixelColor(int(x*scale_x), int(y*scale_y))
-
-        # Qt 6.8/macOS offscreen may return an opaque black-composited image.
-        # Measure visible contrast there and alpha for a transparent capture.
-        background = image.pixelColor(0,0)
-        edge = [sample_pixel(panel_rect.x()+x, panel_rect.y()+.5) for x in range(20,60)]
-        pixels = [p.alpha() if background.alpha() < 255 else p.lightness() for p in edge]
-        check(state+' renders dashed gaps or a continuous top border',
-              max(pixels)-min(pixels) > 10 if dashed else max(pixels)-min(pixels) <= 1)
-        check(state+' uses a 16px rounded 2px detail outline',
-              val(frame,'cornerRadius') == 16 and val(frame,'strokeWidth') == 2
-              and sample_pixel(panel_rect.x(), panel_rect.y()).rgba() == background.rgba())
-        caption_frame = visible('policeCaptionOutline')[0]
-        caption_rect = caption_frame.mapRectToScene(QRectF(0,0,caption_frame.width(),caption_frame.height()))
-        pixel = sample_pixel(caption_rect.center().x(), caption_rect.y()+.5).rgba()
-        if caption_stroke_pixel is None: caption_stroke_pixel = pixel
-        check(state+' leaves the radio outline neutral and independent',
-              pixel == caption_stroke_pixel and abs(val(caption_frame,'strokeColor').alphaF()-.22) < .01
-              and val(caption_frame,'radius') == 2)
         image.save(str(args.out_dir/(state+'.png')))
     # The detail card idles out, while confirmed backend knowledge stays intact.
     hud.setProperty('currentTimeSec',200.)

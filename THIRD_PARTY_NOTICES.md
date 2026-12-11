@@ -17,7 +17,8 @@ The upstream notice is retained in
 [scripts/gamesub/python/gamesub/vendor/LICENSE-audfprint](scripts/gamesub/python/gamesub/vendor/LICENSE-audfprint).
 The optional RadioSub portable packages bundle embedded CPython 3.12.10, fixed Windows Python wheels,
 native C++ recognition DLLs (`gamesub_compat.dll`, `gs_stream_native.dll`), and the HUD fonts
-**Source Han Sans** (Adobe, SIL OFL 1.1) and **Roboto Condensed** (Google Fonts, SIL OFL 1.1)
+**Source Han Sans** (Adobe, SIL OFL 1.1), **Roboto Condensed** (Google Fonts, SIL OFL 1.1)
+and **SUIT** 2.0.5 (Sun, SIL OFL 1.1; Korean HUD text only)
 whose license texts are retained under `GameSub/ui/fonts/`.
 The source tree excludes user recordings, fingerprints and subtitle databases.
 
