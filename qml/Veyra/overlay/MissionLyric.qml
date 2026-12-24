@@ -32,31 +32,27 @@ Item {
                                                : translation || original
     readonly property real pitch: vertical ? (mainText.split("\n").length - 1)*41 : 0
 
-    // Positions are text centres in the approved small-type layouts. Convert
-    // the authored ASS sizes to Qt pixels using the metrics of each font.
-    function style(x, y, anchor, face, tint, silver, space, tracking, cn, en, step) {
-        return {x, y, anchor, face, tint, silver, space, tracking, step,
+    // Convert the authored ASS sizes to Qt pixels using each font’s metrics.
+    function style(face, tint, silver, space, tracking, cn, en, step) {
+        return {face, tint, silver, space, tracking, step,
                 primary: Math.round(cn * (face === "cond" ? .6906077 : .6958942)),
                 source: Math.round(en * (face === "cond" ? .7412898 : .6958942))}
     }
     function profile(id) {
         switch (id) {
-        case "01": return style(1780,950,6,"italic","#F9DDA4","#E2E0D8",3.41,.19,46,33,36)
-        case "02": return style(960,748,5,"italic","#FFE8C8","#F6D8C5",5.09,.32,48,33,38)
-        case "03": return style(1749,183,6,"italic","#F5DAB6","#EFDDD0",3.71,.23,46,33,46)
-        case "04": return style(126,150,4,"italic","#FFD2CC","#FBECDD",3.02,.25,46,33,36)
-        case "05": case "06": case "07": case "08": case "09": case "10": case "11": {
-            const right = id === "05" || id === "07" || id === "11"
-            const y = {"06":152, "07":748, "09":147}[id] || 950
-            return style(right ? 1784 : 126,y,right ? 6 : 4,"roman","#FFE7BB","#F4ECDD",2.44,.33,45,32,36)
-        }
-        case "12": return style(960,950,5,"cond","#FFE7B3","#FFF0ED",2.44,2.53,48,34,37)
-        case "13": return style(126,950,4,"cond","#F2D7F0","#F6EADF",1.61,1.61,47,33,37)
-        case "14": return style(960,950,5,"roman","#F9D6CD","#E2D6D9",4.52,.67,46,32,36)
-        case "15": return style(122,127,4,"cond","#FFB688","#F6E7D7",1.44,1.33,46,33,36)
-        case "16": return style(122,130,4,"cond","#FFDD8F","#FFF3D5",1.84,1.61,46,33,36)
-        case "17": return style(128,124,4,"italic","#C8F6EE","#F2F9FF",3.36,.32,46,33,36)
-        default: return style(960,726,5,"roman","#FFE7BB","#F4ECDD",2.44,.33,45,32,36)
+        case "01": return style("italic","#F9DDA4","#E2E0D8",3.41,.19,46,33,36)
+        case "02": return style("italic","#FFE8C8","#F6D8C5",5.09,.32,48,33,38)
+        case "03": return style("italic","#F5DAB6","#EFDDD0",3.71,.23,46,33,46)
+        case "04": return style("italic","#FFD2CC","#FBECDD",3.02,.25,46,33,36)
+        case "05": case "06": case "07": case "08": case "09": case "10": case "11":
+            return style("roman","#FFE7BB","#F4ECDD",2.44,.33,45,32,36)
+        case "12": return style("cond","#FFE7B3","#FFF0ED",2.44,2.53,48,34,37)
+        case "13": return style("cond","#F2D7F0","#F6EADF",1.61,1.61,47,33,37)
+        case "14": return style("roman","#F9D6CD","#E2D6D9",4.52,.67,46,32,36)
+        case "15": return style("cond","#FFB688","#F6E7D7",1.44,1.33,46,33,36)
+        case "16": return style("cond","#FFDD8F","#FFF3D5",1.84,1.61,46,33,36)
+        case "17": return style("italic","#C8F6EE","#F2F9FF",3.36,.32,46,33,36)
+        default: return style("roman","#FFE7BB","#F4ECDD",2.44,.33,45,32,36)
         }
     }
 
@@ -70,8 +66,6 @@ Item {
             : root.design.face === "italic" ? "fonts/Garamond-Italic.ttf" : "fonts/Garamond-Roman.ttf"
     }
 
-    readonly property int alignment: design.anchor === 4 ? Text.AlignLeft
-        : design.anchor === 5 ? Text.AlignHCenter : Text.AlignRight
     readonly property real firstCentre: Math.max(21, (main.implicitHeight - pitch)/2 + 3)
     readonly property real secondCentre: firstCentre + pitch + (vertical ? design.step
         : Math.max(design.step, (main.implicitHeight + sub.implicitHeight)/2 - 2))
@@ -85,22 +79,17 @@ Item {
     visible: !!mainText
     function place() {
         const w = textWidth*fit, h = textHeight*fit
-        const anchor = design.x + (vertical ? 16 : 0)
-        const x = design.anchor === 4 ? anchor-6 : design.anchor === 6 ? anchor-w+6 : anchor-w/2
-        const y = design.y - firstCentre*fit
-        const above = 1080*.748
-        const below = 1080*.86
-        // Line boxes can be taller than the glyphs in the reference layout.
-        // Keep their full padding on the same side of the native dialogue.
-        const low = Math.max(below, 950-firstCentre*fit)
-        const preferred = design.y >= below ? low : y
-        const candidates = [preferred, above-h, low, 96]
-        for (const top of candidates) {
-            if (top < 48 || top+h > bottomLimit || (top < below && top+h > above)) continue
-            if (!obstacles.some(r => r.width > 0 && r.height > 0 && x < r.x+r.width
-                                 && x+w > r.x && top < r.y+r.height && top+h > r.y))
-                return Qt.rect(x,top,w,h)
+        const x = (vertical ? 1765 : 1784) - w + 6
+        // Keep the entire horizontal block above dialogue and interaction prompts.
+        const ceiling = Math.min(1080*.748, bottomLimit)
+        let top = ceiling - h
+        if (vertical) top = Math.min(top, 183 - firstCentre*fit)
+        const blockers = obstacles.filter(r => r.width > 0 && r.height > 0
+            && x < r.x+r.width && x+w > r.x).sort((a,b) => b.y-a.y)
+        for (const r of blockers) {
+            if (top < r.y+r.height && top+h > r.y) top = r.y-h-8
         }
+        if (top >= 48) return Qt.rect(x,top,w,h)
         return Qt.rect(0,0,0,0)
     }
 
@@ -120,7 +109,7 @@ Item {
             styleColor: "#cf100d0d"
             strongOutline: false
             textFormat: Text.PlainText
-            horizontalAlignment: root.vertical ? Text.AlignHCenter : root.alignment
+            horizontalAlignment: root.vertical ? Text.AlignHCenter : Text.AlignRight
             lineHeightMode: root.vertical ? Text.FixedHeight : Text.ProportionalHeight
             lineHeight: root.vertical ? 41 : 1
             font.family: root.han ? chinese.name || root.fallbackFont
@@ -140,7 +129,7 @@ Item {
             visible: root.bilingual
             text: root.bilingual ? root.original : ""
             textFormat: Text.PlainText
-            horizontalAlignment: root.alignment
+            horizontalAlignment: Text.AlignRight
             color: root.design.silver
             styleColor: "#cf100d0d"
             strongOutline: false
