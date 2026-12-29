@@ -236,6 +236,10 @@ class SettingsBridge(QObject):
     def launchAtLogin(self): return False
     @Property(int, constant=True)
     def hdrOutputMode(self): return 0
+    @Property(str, constant=True)
+    def nvidiaPowerProfileMode(self): return "auto"
+    @Property(bool, constant=True)
+    def nvidiaDrsRestartPending(self): return False
     @Property(bool, constant=True)
     def deinterlaceAvailable(self): return True
     @Property(str, constant=True)

@@ -1,5 +1,6 @@
 """The data optimization must preserve SQL rows and the exact fanout boundary."""
 from contextlib import closing
+import gc
 import hashlib
 import json
 import os
@@ -53,6 +54,7 @@ class CompactPostingsTest(unittest.TestCase):
             with closing(sqlite3.connect(relocated)) as db, db:
                 db.execute("update meta set value='postings-v2' where key='postings_revision'")
             with self.assertRaises(ValueError):CompactPostings(out,relocated,cfg)
+            gc.collect()
 
     def test_full_reference_rows_and_portable_metadata_only_database(self):
         cfg = Config(max_postings=3)
@@ -89,6 +91,7 @@ class CompactPostingsTest(unittest.TestCase):
             self.assertEqual(compact.an.__class__,lib.an.__class__)
             compact.close();lib.close()
             del compact, index
+            gc.collect()
             with closing(sqlite3.connect(relocated)) as db, db:
                 db.execute("UPDATE tracks SET title='changed' WHERE n=1")
             with self.assertRaises(ValueError):
@@ -129,6 +132,7 @@ class CompactPostingsTest(unittest.TestCase):
             finally:
                 sql.db.close()
             del index
+            gc.collect()
             with self.assertRaises(ValueError):
                 CompactPostings(out, path, Config(max_postings=4))
 
